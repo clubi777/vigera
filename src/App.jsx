@@ -863,7 +863,7 @@ export default function Vigera() {
     return (
       <div style={{ background: "#0A0D10", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Inter', sans-serif", padding: 16 }}>
         <style>{FONT_IMPORT}</style>
-        <div style={{ background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 28, width: 380, maxWidth: "100%" }}>
+        <div style={{ background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 28, width: 380, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
             <img src="/logo.png" alt="" width={32} height={32} style={{ borderRadius: 8 }} />
             <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: 32, fontWeight: 800, color: "#E8ECEF", textTransform: "uppercase", letterSpacing: "0.08em" }}>VIGERA</span>
@@ -1432,7 +1432,7 @@ export default function Vigera() {
       {/* Modal signalement */}
       {showForm && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 30, padding: 16 }}>
-          <div style={{ background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 24, width: 420, maxWidth: "100%" }}>
+          <div style={{ background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 24, width: 420, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
               <span className="disp" style={{ fontSize: 20, fontWeight: 800, textTransform: "uppercase" }}>{editingId ? "Modifier le signalement" : "Nouveau signalement"}</span>
               <X size={18} style={{ cursor: "pointer", color: "#8F99A3" }} onClick={() => { setShowForm(false); setEditingId(null); }} />
@@ -1488,7 +1488,7 @@ export default function Vigera() {
         const StatutIcon = statutInfo.icon;
         return (
           <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 30, padding: 16 }} onClick={() => setSelectedPin(null)}>
-            <div onClick={(e) => e.stopPropagation()} style={{ background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 20, width: 380, maxWidth: "100%" }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 20, width: 380, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
                 <span className="disp" style={{ fontSize: 18, fontWeight: 800 }}>{pin.station}</span>
                 <X size={18} style={{ cursor: "pointer", color: "#8F99A3" }} onClick={() => setSelectedPin(null)} />

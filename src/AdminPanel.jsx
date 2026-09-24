@@ -206,7 +206,7 @@ function AgentModal({ modal, onClose, onSaved }) {
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 40, padding: 16 }}>
-      <div style={{ background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 24, width: 400, maxWidth: "100%" }}>
+      <div style={{ background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 24, width: 400, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
           <span className="disp" style={{ fontSize: 18, fontWeight: 800, textTransform: "uppercase" }}>{titles[mode]}</span>
           <X size={18} style={{ cursor: "pointer", color: "#8F99A3" }} onClick={onClose} />
