@@ -999,10 +999,10 @@ export default function Vigera() {
               <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Ligne affectée — accès limité à {LINES[activeLine].name}</span>
             </div>
           ) : (
-            <div style={{ display: "flex", gap: 6, padding: "14px 20px 0", flexWrap: "wrap" }}>
+            <div className="line-selector" style={{ display: "flex", gap: 4, padding: "14px 20px 0", flexWrap: "wrap" }}>
               {Object.entries(LINES).map(([id, l]) => (
-                <button key={id} onClick={() => setActiveLine(id)} className="mono" style={{
-                  width: 30, height: 30, borderRadius: "50%", border: activeLine === id ? "2px solid var(--accent)" : "2px solid transparent",
+                <button key={id} onClick={() => setActiveLine(id)} className="mono line-selector-button" style={{
+                  width: 28, height: 28, borderRadius: "50%", border: activeLine === id ? "2px solid var(--accent)" : "2px solid transparent",
                   background: l.color, color: l.dark ? "#fff" : "var(--canvas)", fontWeight: 700, fontSize: 12, cursor: "pointer",
                 }}>{id}</button>
               ))}
@@ -1183,36 +1183,40 @@ export default function Vigera() {
                         <Phone size={13} /> Appeler PC
                       </a>
                     </div>
-                    <div style={{ display: "flex", flexWrap: "wrap", rowGap: 8, justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
-                      <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                    <div className="report-card-footer" style={{ display: "flex", flexWrap: "wrap", rowGap: 8, justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
+                      <span className="report-card-meta mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
                         <Users size={11} style={{ verticalAlign: -2, marginRight: 3 }} />{s.nb_personnes} · {equipeLabel(s)} · {fmtTime(tsMs)}
                       </span>
-                      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-                        {canEditSignalement(s) && (
-                          <button onClick={() => editSignalement(s)} title="Modifier ce signalement" style={{ background: "none", border: "1px solid var(--border-color)", color: "var(--text-subtle)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
-                            <Pencil size={11} /> Modifier
+                      <div className="report-card-actions">
+                        <div className="report-card-action-buttons">
+                          {canEditSignalement(s) && (
+                            <button className="report-card-action" onClick={() => editSignalement(s)} title="Modifier ce signalement" style={{ background: "none", border: "1px solid var(--border-color)", color: "var(--text-subtle)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
+                              <Pencil size={11} /> Modifier
+                            </button>
+                          )}
+                          <button className="report-card-action" onClick={() => duplicateSignalement(s)} title="Dupliquer ce signalement — pré-remplit un nouveau signalement avec les mêmes infos" style={{ background: "none", border: "1px solid var(--border-color)", color: "var(--text-subtle)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
+                            <Copy size={11} /> Dupliquer
                           </button>
-                        )}
-                        <button onClick={() => duplicateSignalement(s)} title="Dupliquer ce signalement — pré-remplit un nouveau signalement avec les mêmes infos" style={{ background: "none", border: "1px solid var(--border-color)", color: "var(--text-subtle)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
-                          <Copy size={11} /> Dupliquer
-                        </button>
-                        {profile?.role === "admin" && (
-                          <button className="btn-danger" onClick={() => deleteSignalement(s.id)} title="Supprimer définitivement ce signalement (admin)" style={{ background: "none", border: "1px solid var(--danger)", color: "var(--danger)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
-                            <Trash2 size={11} />
-                          </button>
-                        )}
-                        {profile?.role === "operateur_video" && (
-                          <button onClick={() => { const open = trackingId === s.id; setTrackingId(open ? null : s.id); setTrackLigne(s.derniere_position_ligne || s.ligne); setTrackStation(s.derniere_position_station || s.station); }} title="Mettre à jour la position suivie de cet individu" style={{ background: trackingId === s.id ? "var(--accent-soft)" : "none", border: "1px solid var(--accent)", color: "var(--accent)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
-                            <Navigation size={11} /> Suivre
-                          </button>
-                        )}
-                        {canEditStatut ? (
-                        <select value={s.statut} onChange={(e) => updateStatut(s, e.target.value)} style={{ background: "var(--canvas)", color: statutInfo.color, border: `1px solid ${statutInfo.color}`, borderRadius: 4, fontSize: 11, padding: "3px 6px", colorScheme: "dark" }}>
-                          {Object.entries(STATUTS).map(([k, v]) => <option key={k} value={k} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{v.label}</option>)}
-                        </select>
-                        ) : (
-                          <span className="mono" style={{ fontSize: 11, color: statutInfo.color, border: `1px solid ${statutInfo.color}`, borderRadius: 4, padding: "3px 6px" }}>{statutInfo.label}</span>
-                        )}
+                          {profile?.role === "admin" && (
+                            <button className="btn-danger report-card-action" onClick={() => deleteSignalement(s.id)} title="Supprimer définitivement ce signalement (admin)" style={{ background: "none", border: "1px solid var(--danger)", color: "var(--danger)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
+                              <Trash2 size={11} />
+                            </button>
+                          )}
+                          {profile?.role === "operateur_video" && (
+                            <button className="report-card-action" onClick={() => { const open = trackingId === s.id; setTrackingId(open ? null : s.id); setTrackLigne(s.derniere_position_ligne || s.ligne); setTrackStation(s.derniere_position_station || s.station); }} title="Mettre à jour la position suivie de cet individu" style={{ background: trackingId === s.id ? "var(--accent-soft)" : "none", border: "1px solid var(--accent)", color: "var(--accent)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
+                              <Navigation size={11} /> Suivre
+                            </button>
+                          )}
+                        </div>
+                        <div className="report-card-status-row">
+                          {canEditStatut ? (
+                            <select className="report-card-status" value={s.statut} onChange={(e) => updateStatut(s, e.target.value)} style={{ background: "var(--canvas)", color: statutInfo.color, border: `1px solid ${statutInfo.color}`, borderRadius: 4, fontSize: 11, padding: "3px 6px", colorScheme: "dark" }}>
+                              {Object.entries(STATUTS).map(([k, v]) => <option key={k} value={k} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{v.label}</option>)}
+                            </select>
+                          ) : (
+                            <span className="report-card-status-readonly mono" style={{ color: statutInfo.color, borderColor: statutInfo.color }}>{statutInfo.label}</span>
+                          )}
+                        </div>
                       </div>
                     </div>
                     {trackingId === s.id && (

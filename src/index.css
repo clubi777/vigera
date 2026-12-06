@@ -85,6 +85,17 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .live-summary-card--interpellation .live-summary-icon { color: #78C9AD; background: rgba(120, 201, 173, .12); }
 .live-feed-empty { padding: 18px 14px; color: var(--text-muted); background: var(--surface-card); border: 1px dashed var(--border-color); border-radius: 10px; font-size: 13px; text-align: center; }
 
+.line-selector { column-gap: 4px !important; row-gap: 5px; }
+.line-selector-button { width: 28px !important; height: 28px !important; padding: 0; }
+.report-card-footer { flex-direction: column; align-items: stretch !important; gap: 10px; }
+.report-card-meta { display: block; }
+.report-card-actions { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.report-card-action-buttons { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 32px; }
+.report-card-action { flex: 0 1 auto; min-width: 0; min-height: 32px; padding: 6px 8px !important; border-radius: 6px !important; font-size: 11px !important; white-space: nowrap; }
+.report-card-status-row { width: 100%; display: flex; }
+.report-card-status { width: 100%; min-width: 0; min-height: 36px; padding: 6px 10px !important; border-radius: 6px !important; }
+.report-card-status-readonly { display: flex; align-items: center; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid; border-radius: 6px; font-size: 11px; }
+
 .heatmap-scroll { max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; padding: 3px 2px 8px; scrollbar-color: var(--border-strong) var(--canvas); scrollbar-width: thin; }
 .heatmap-grid { align-items: center; }
 .heatmap-corner, .heatmap-station { position: sticky; left: 0; z-index: 2; min-height: 28px; background: var(--surface-card); }
@@ -105,6 +116,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .live-summary-icon { width: 32px; height: 32px; flex-basis: 32px; }
   .live-summary-count { font-size: 23px; }
   .live-summary-heading { align-items: start; flex-direction: column; gap: 4px; }
+  .report-card-actions { gap: 8px; }
+  .report-card-action-buttons { gap: 6px; }
+  .report-card-action { padding-inline: 7px !important; }
   .heatmap-hour { font-size: 10px; }
   .heatmap-grid { min-width: 966px !important; }
   .heatmap-legend { gap: 10px !important; }
