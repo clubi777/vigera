@@ -5,6 +5,7 @@ import AdminPanel from "./AdminPanel";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
+// Chargement des familles utilisées par l'interface et les écrans de connexion.
 const FONT_IMPORT = `@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap');`;
 
 // ---- Réseau réel (tronc commun, sans branches secondaires, pour la démo) ----
@@ -28,29 +29,29 @@ const LINES = {
 };
 
 const TYPES = {
-  pickpocket: { label: "Vol à la tire", short: "VOL", icon: AlertTriangle, color: "#FF5A2E" },
-  vente: { label: "Vente illégale de titres", short: "VTT", icon: Ticket, color: "#FFC145" },
+  pickpocket: { label: "Vol à la tire", short: "VOL", icon: AlertTriangle, color: "#D6B66D" },
+  vente: { label: "Vente illégale de titres", short: "VTT", icon: Ticket, color: "#AFCB78" },
   attouchement: { label: "Attouchement", short: "ATT", icon: Hand, color: "#F0559C" },
-  agression: { label: "Agression", short: "AGR", icon: Swords, color: "#DC2626" },
+  agression: { label: "Agression", short: "AGR", icon: Swords, color: "#D85D64" },
   camera_obstruee: { label: "Caméra obstruée", short: "CAM", icon: CameraOff, color: "#8B5CF6" },
-  autre: { label: "Autre", short: "AUTRE", icon: MoreHorizontal, color: "#8AA0B4" },
+  autre: { label: "Autre", short: "AUTRE", icon: MoreHorizontal, color: "#93AEB0" },
 };
 
 // Pictogramme distinct par statut (forme + couleur), en plus du texte —
 // plus lisible qu'un simple code couleur, notamment en un coup d'œil sur le terrain.
 const STATUTS = {
-  nouveau: { label: "Nouveau", color: "#FF5A2E", icon: AlertCircle },
-  pris_en_charge: { label: "Pris en charge", color: "#FFC145", icon: Clock, action: "Pris en charge par" },
-  interpellation: { label: "Interpellation", color: "#23C9A7", icon: ShieldCheck, action: "Interpellé par" },
-  faux_positif: { label: "Faux positif", color: "#8F99A3", icon: X, action: "Classé faux positif par" },
+  nouveau: { label: "Nouveau", color: "#36B6A0", icon: AlertCircle },
+  pris_en_charge: { label: "Pris en charge", color: "#D6B66D", icon: Clock, action: "Pris en charge par" },
+  interpellation: { label: "Interpellation", color: "#78C9AD", icon: ShieldCheck, action: "Interpellé par" },
+  faux_positif: { label: "Faux positif", color: "#849B9D", icon: X, action: "Classé faux positif par" },
 };
 
 // Niveau de gravité, configurable indépendamment du type — sert à faire
 // remonter les urgences en tête du fil. "rank" plus élevé = plus prioritaire.
 const PRIORITES = {
-  normale: { label: "Normale", short: "NORM.", color: "#8F99A3", rank: 0 },
-  urgente: { label: "Urgente", short: "URGENT", color: "#FFC145", rank: 1 },
-  critique: { label: "Critique", short: "CRITIQUE", color: "#DC2626", rank: 2 },
+  normale: { label: "Normale", short: "NORM.", color: "#849B9D", rank: 0 },
+  urgente: { label: "Urgente", short: "URGENT", color: "#D6B66D", rank: 1 },
+  critique: { label: "Critique", short: "CRITIQUE", color: "#D85D64", rank: 2 },
 };
 
 // Numéro d'appel rapide du PC — affiché sur chaque signalement, à adapter
@@ -70,9 +71,9 @@ function urlBase64ToUint8Array(base64String) {
 
 function freshness(tsMs) {
   const mins = (Date.now() - tsMs) / 60000;
-  if (mins < 15) return { label: "< 15 min", color: "#FF5A2E", pulse: true };
-  if (mins < 60) return { label: "< 1 h", color: "#FFC145", pulse: false };
-  return { label: `${Math.round(mins / 60)} h`, color: "#8F99A3", pulse: false };
+  if (mins < 15) return { label: "< 15 min", color: "#36B6A0", pulse: true };
+  if (mins < 60) return { label: "< 1 h", color: "#D6B66D", pulse: false };
+  return { label: `${Math.round(mins / 60)} h`, color: "#849B9D", pulse: false };
 }
 
 function fmtTime(tsMs) {
@@ -135,10 +136,10 @@ function computeRecurrence(signalements) {
 // la case (pas un ratio relatif au max) : plus simple à lire et plus stable
 // d'une période à l'autre.
 function heatColor(count) {
-  if (count <= 0) return { bg: "#1E262D", fg: "#8F99A3" };
-  if (count === 1) return { bg: "#D9A63B", fg: "#0A0D10" }; // modéré — jaune
-  if (count === 2) return { bg: "#E5342E", fg: "#FFFFFF" }; // élevé — rouge
-  return { bg: "#7A1512", fg: "#FFFFFF" }; // pic (3+) — rouge foncé
+  if (count <= 0) return { bg: "#071C20", fg: "#849B9D" };
+  if (count === 1) return { bg: "#D9AA3F", fg: "#071C20" }; // modéré — jaune ambré
+  if (count === 2) return { bg: "#F07A24", fg: "#071C20" }; // élevé — orange soutenu
+  return { bg: "#F0444F", fg: "#071C20" }; // pic (3+) — rouge vif
 }
 
 // Libellés de rôle affichés dans le bandeau — à garder cohérents avec ROLES dans AdminPanel.jsx
@@ -430,7 +431,8 @@ export default function Vigera() {
   // ---- Recherche / filtre / tri par priorité pour le fil des signalements ----
   const [filSearch, setFilSearch] = useState("");
   const [filTypeFilter, setFilTypeFilter] = useState("tous");
-  const filFeed = useMemo(() => {
+  const [filStatusFilter, setFilStatusFilter] = useState("tous");
+  const filBaseFeed = useMemo(() => {
     const q = filSearch.trim().toLowerCase();
     return last24h
       .filter((s) => filTypeFilter === "tous" || s.type === filTypeFilter)
@@ -442,6 +444,30 @@ export default function Vigera() {
         return new Date(b.created_at) - new Date(a.created_at);
       });
   }, [last24h, filSearch, filTypeFilter]);
+
+  const liveSummary = useMemo(() => {
+    const counts = { actifs: 0, nouveaux: 0, prisEnCharge: 0, interpellations: 0 };
+    filBaseFeed.forEach((s) => {
+      if (s.statut === "nouveau") {
+        counts.nouveaux += 1;
+        counts.actifs += 1;
+      } else if (s.statut === "pris_en_charge") {
+        counts.prisEnCharge += 1;
+        counts.actifs += 1;
+      } else if (s.statut === "interpellation") {
+        counts.interpellations += 1;
+      }
+    });
+    return counts;
+  }, [filBaseFeed]);
+
+  const filFeed = useMemo(() => {
+    if (filStatusFilter === "actifs") return filBaseFeed.filter((s) => s.statut === "nouveau" || s.statut === "pris_en_charge");
+    if (filStatusFilter === "nouveau" || filStatusFilter === "pris_en_charge" || filStatusFilter === "interpellation") {
+      return filBaseFeed.filter((s) => s.statut === filStatusFilter);
+    }
+    return filBaseFeed;
+  }, [filBaseFeed, filStatusFilter]);
 
   const lineSignalements = useMemo(() => last24h.filter((s) => s.ligne === activeLine), [last24h, activeLine]);
 
@@ -852,7 +878,7 @@ export default function Vigera() {
   // ---- Écrans de chargement / auth ----
   if (sessionLoading) {
     return (
-      <div style={{ background: "#0A0D10", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#8F99A3", fontFamily: "'Inter', sans-serif" }}>
+      <div className="app-shell auth-screen" style={{ background: "var(--canvas)", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontFamily: "'Inter', sans-serif" }}>
         <style>{FONT_IMPORT}</style>
         Chargement…
       </div>
@@ -861,26 +887,26 @@ export default function Vigera() {
 
   if (!session) {
     return (
-      <div style={{ background: "#0A0D10", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Inter', sans-serif", padding: 16 }}>
+      <div className="app-shell auth-screen" style={{ background: "var(--canvas)", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Inter', sans-serif", padding: 16 }}>
         <style>{FONT_IMPORT}</style>
-        <div style={{ background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 28, width: 380, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto" }}>
+        <div style={{ background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, padding: 28, width: 380, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
             <img src="/logo.png" alt="" width={32} height={32} style={{ borderRadius: 8 }} />
-            <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: 32, fontWeight: 800, color: "#E8ECEF", textTransform: "uppercase", letterSpacing: "0.08em" }}>VIGERA</span>
+            <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: 32, fontWeight: 800, color: "var(--text-primary)", textTransform: "uppercase", letterSpacing: "0.08em" }}>VIGERA</span>
           </div>
-          <div style={{ fontSize: 10.5, color: "#8F99A3", marginBottom: 14, letterSpacing: 0.5 }}>Vigilance · Échange · Réactivité · Alerte</div>
+          <div style={{ fontSize: 10.5, color: "var(--text-muted)", marginBottom: 14, letterSpacing: 0.5 }}>Vigilance · Échange · Réactivité · Alerte</div>
 
-          <div style={{ fontSize: 12, color: "#8F99A3", marginBottom: 18 }}>Connexion avec le matricule et le mot de passe fournis par un administrateur.</div>
+          <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 18 }}>Connexion avec le matricule et le mot de passe fournis par un administrateur.</div>
 
-          <label style={{ fontSize: 12, color: "#A3ADB6" }}>Matricule</label>
-          <input value={authForm.matricule} onChange={(e) => setAuthForm({ ...authForm, matricule: e.target.value })} placeholder="Ex. GP4521" style={{ width: "100%", background: "#0A0D10", color: "#E8ECEF", border: "1px solid #1E262D", borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 14 }} />
+          <label style={{ fontSize: 12, color: "var(--text-subtle)" }}>Matricule</label>
+          <input value={authForm.matricule} onChange={(e) => setAuthForm({ ...authForm, matricule: e.target.value })} placeholder="Ex. GP4521" style={{ width: "100%", background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 14 }} />
 
-          <label style={{ fontSize: 12, color: "#A3ADB6" }}>Mot de passe</label>
-          <input type="password" value={authForm.password} onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })} placeholder="••••••••" style={{ width: "100%", background: "#0A0D10", color: "#E8ECEF", border: "1px solid #1E262D", borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 14 }} />
+          <label style={{ fontSize: 12, color: "var(--text-subtle)" }}>Mot de passe</label>
+          <input type="password" value={authForm.password} onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })} placeholder="••••••••" style={{ width: "100%", background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 14 }} />
 
-          {authError && <div style={{ fontSize: 12, color: "#FF5A2E", marginBottom: 12 }}>{authError}</div>}
+          {authError && <div style={{ fontSize: 12, color: "var(--danger)", marginBottom: 12 }}>{authError}</div>}
 
-          <button type="button" disabled={authBusy} onClick={handleAuth} style={{ width: "100%", background: "#FF5A2E", color: "#0A0D10", border: "none", borderRadius: 6, padding: 11, fontWeight: 700, fontSize: 14, cursor: authBusy ? "default" : "pointer", opacity: authBusy ? 0.6 : 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+          <button className="btn-primary" type="button" disabled={authBusy} onClick={handleAuth} style={{ width: "100%", background: "var(--accent)", color: "var(--canvas)", border: "none", borderRadius: 6, padding: 11, fontWeight: 700, fontSize: 14, cursor: authBusy ? "default" : "pointer", opacity: authBusy ? 0.6 : 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
             <LogIn size={16} />
             {authBusy ? "Patiente…" : "Se connecter"}
           </button>
@@ -892,14 +918,14 @@ export default function Vigera() {
   const line = LINES[activeLine];
 
   return (
-    <div style={{ fontFamily: "'Inter', sans-serif", background: "#0A0D10", minHeight: "100vh", color: "#E8ECEF", overflowX: "hidden" }}>
+    <div className="app-shell" style={{ fontFamily: "'Inter', sans-serif", background: "var(--canvas)", minHeight: "100vh", color: "var(--text-primary)", overflowX: "hidden" }}>
       <style>{FONT_IMPORT}{`
-        @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(255,90,46,0.55);} 70% { box-shadow: 0 0 0 10px rgba(255,90,46,0);} 100% { box-shadow: 0 0 0 0 rgba(255,90,46,0);} }
+        @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(54,182,160,0.35);} 70% { box-shadow: 0 0 0 10px rgba(54,182,160,0);} 100% { box-shadow: 0 0 0 0 rgba(54,182,160,0);} }
         .disp { font-family: 'Barlow Condensed', sans-serif; letter-spacing: 0.02em; }
         .mono { font-family: 'JetBrains Mono', monospace; }
         .pin:hover { transform: scale(1.15); }
-        ::selection { background: #FF5A2E; color: #0A0D10; }
-        select option { color: #0A0D10; }
+        ::selection { background: var(--accent); color: var(--canvas); }
+        select option { color: var(--text-primary); background: var(--surface-card); }
         .legend-toggle-btn { display: none; }
         .agents-cards { display: none; }
         @media (max-width: 760px) {
@@ -911,46 +937,47 @@ export default function Vigera() {
       `}</style>
 
       {/* Top bar */}
-      <div style={{ borderBottom: "1px solid #1E262D", padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 0, background: "#0A0D10", zIndex: 20, flexWrap: "wrap", gap: 10 }}>
+      <div className="app-header" style={{ borderBottom: "1px solid var(--border-color)", padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 0, background: "var(--canvas)", zIndex: 20, flexWrap: "wrap", gap: 10 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <img src="/logo.png" alt="" width={26} height={26} style={{ borderRadius: 6 }} />
           <span className="disp" style={{ fontSize: 26, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em" }}>VIGERA</span>
-          {dataError && <span style={{ fontSize: 11, color: "#FF5A2E" }}>{dataError}</span>}
+          {dataError && <span style={{ fontSize: 11, color: "var(--danger)" }}>{dataError}</span>}
         </div>
+        <img className="header-train" src="/train-signature.svg" alt="" aria-hidden="true" />
         <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", justifyContent: "flex-end" }}>
-          <span className="mono" style={{ fontSize: 12, color: "#A3ADB6" }}>{profile ? `${profile.matricule} · ${ROLE_LABELS[profile.role] || profile.role}` : "…"}</span>
+          <span className="mono" style={{ fontSize: 12, color: "var(--text-subtle)" }}>{profile ? `${profile.matricule} · ${ROLE_LABELS[profile.role] || profile.role}` : "…"}</span>
           {pendingCount > 0 && (
-            <span title="Signalement(s) en attente d'envoi — seront transmis automatiquement dès que le réseau revient" className="mono" style={{ fontSize: 11, color: "#FFC145", border: "1px solid #FFC145", borderRadius: 6, padding: "5px 9px", display: "flex", alignItems: "center", gap: 5 }}>
+            <span title="Signalement(s) en attente d'envoi — seront transmis automatiquement dès que le réseau revient" className="mono" style={{ fontSize: 11, color: "var(--gold)", border: "1px solid var(--gold)", borderRadius: 6, padding: "5px 9px", display: "flex", alignItems: "center", gap: 5 }}>
               <WifiOff size={12} /> {pendingCount} en attente
             </span>
           )}
           {profile?.role === "admin" && (
-            <button onClick={() => setTab("admin")} style={{ background: "none", border: "1px solid #1E262D", color: tab === "admin" ? "#FF5A2E" : "#8F99A3", borderRadius: 6, padding: "6px 10px", fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", gap: 5 }}>
+            <button onClick={() => setTab("admin")} style={{ background: "none", border: "1px solid var(--border-color)", color: tab === "admin" ? "var(--accent)" : "var(--text-muted)", borderRadius: 6, padding: "6px 10px", fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", gap: 5 }}>
               <ShieldCheck size={13} /> Administration
             </button>
           )}
           {(profile?.role === "agent_gpsr_civil" || profile?.role === "agent_gpsr_tenue") && pushStatus !== "unsupported" && (
             pushStatus === "on" ? (
-              <button onClick={disablePush} disabled={pushBusy} title="Désactiver les notifications push" style={{ background: "#23C9A722", border: "1px solid #23C9A7", color: "#23C9A7", borderRadius: 6, padding: "6px 10px", fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", gap: 5 }}>
+              <button onClick={disablePush} disabled={pushBusy} title="Désactiver les notifications push" style={{ background: "var(--accent-soft)", border: "1px solid var(--accent)", color: "var(--accent)", borderRadius: 6, padding: "6px 10px", fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", gap: 5 }}>
                 <Navigation size={13} /> Notifs activées
               </button>
             ) : (
-              <button onClick={enablePush} disabled={pushBusy} title="Recevoir une alerte même appli fermée" style={{ background: "none", border: "1px solid #1E262D", color: pushStatus === "denied" ? "#DC2626" : "#8F99A3", borderRadius: 6, padding: "6px 10px", fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", gap: 5 }}>
+              <button onClick={enablePush} disabled={pushBusy} title="Recevoir une alerte même appli fermée" style={{ background: "none", border: "1px solid var(--border-color)", color: pushStatus === "denied" ? "var(--danger)" : "var(--text-muted)", borderRadius: 6, padding: "6px 10px", fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", gap: 5 }}>
                 <Navigation size={13} /> {pushBusy ? "…" : pushStatus === "denied" ? "Notifs refusées" : "Activer les notifs"}
               </button>
             )
           )}
-          <button onClick={signOut} style={{ background: "none", border: "1px solid #1E262D", color: "#8F99A3", borderRadius: 6, padding: "6px 10px", fontSize: 12, cursor: "pointer" }}>Fin de service</button>
-          <button onClick={() => { setEditingId(null); setForm({ line: activeLine, station: LINES[activeLine].stations[0], type: "pickpocket", priorite: "normale", nb: 1, desc: "" }); setShowForm(true); }} style={{ background: "#FF5A2E", color: "#0A0D10", border: "none", borderRadius: 6, padding: "9px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
+          <button onClick={signOut} style={{ background: "none", border: "1px solid var(--border-color)", color: "var(--text-muted)", borderRadius: 6, padding: "6px 10px", fontSize: 12, cursor: "pointer" }}>Fin de service</button>
+          <button className="btn-primary" onClick={() => { setEditingId(null); setForm({ line: activeLine, station: LINES[activeLine].stations[0], type: "pickpocket", priorite: "normale", nb: 1, desc: "" }); setShowForm(true); }} style={{ background: "var(--accent)", color: "var(--canvas)", border: "none", borderRadius: 6, padding: "9px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
             <AlertTriangle size={16} /> Signaler
           </button>
         </div>
       </div>
 
       {/* Tabs */}
-      <div style={{ display: "flex", gap: 4, padding: "12px 20px 0", borderBottom: "1px solid #1E262D" }}>
+      <div className="app-tabs" style={{ display: "flex", gap: 4, padding: "12px 20px 0", borderBottom: "1px solid var(--border-color)" }}>
         {[["carte", "Carte live"], ...(profile?.role === "agent_station" ? [] : [["stats", "Statistiques"]])].map(([key, label]) => (
-          <button key={key} onClick={() => setTab(key)} className="disp" style={{ background: "none", border: "none", color: tab === key ? "#E8ECEF" : "#8F99A3", fontSize: 17, fontWeight: 700, textTransform: "uppercase", padding: "6px 14px 12px", cursor: "pointer", borderBottom: tab === key ? "2px solid #FF5A2E" : "2px solid transparent" }}>
+          <button key={key} onClick={() => setTab(key)} className="disp" style={{ background: "none", border: "none", color: tab === key ? "var(--accent)" : "var(--text-muted)", fontSize: 17, fontWeight: 700, textTransform: "uppercase", padding: "6px 14px 12px", cursor: "pointer", borderBottom: tab === key ? "2px solid var(--accent)" : "2px solid transparent" }}>
             {label}
           </button>
         ))}
@@ -959,7 +986,7 @@ export default function Vigera() {
       {tab === "admin" && profile?.role === "admin" ? (
         <AdminPanel onClose={() => setTab("carte")} />
       ) : dataLoading ? (
-        <div style={{ padding: 40, textAlign: "center", color: "#8F99A3" }}>Chargement des signalements…</div>
+        <div style={{ padding: 40, textAlign: "center", color: "var(--text-muted)" }}>Chargement des signalements…</div>
       ) : tab === "carte" ? (
         <>
           {/* Line selector — verrouillé sur sa ligne pour un agent de station */}
@@ -967,37 +994,70 @@ export default function Vigera() {
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "14px 20px 0" }}>
               <span style={{
                 width: 30, height: 30, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
-                background: LINES[activeLine].color, color: LINES[activeLine].dark ? "#fff" : "#0A0D10", fontWeight: 700, fontSize: 12,
+                background: LINES[activeLine].color, color: LINES[activeLine].dark ? "#fff" : "var(--canvas)", fontWeight: 700, fontSize: 12,
               }} className="mono">{activeLine}</span>
-              <span style={{ fontSize: 12, color: "#8F99A3" }}>Ligne affectée — accès limité à {LINES[activeLine].name}</span>
+              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Ligne affectée — accès limité à {LINES[activeLine].name}</span>
             </div>
           ) : (
             <div style={{ display: "flex", gap: 6, padding: "14px 20px 0", flexWrap: "wrap" }}>
               {Object.entries(LINES).map(([id, l]) => (
                 <button key={id} onClick={() => setActiveLine(id)} className="mono" style={{
-                  width: 30, height: 30, borderRadius: "50%", border: activeLine === id ? "2px solid #E8ECEF" : "2px solid transparent",
-                  background: l.color, color: l.dark ? "#fff" : "#0A0D10", fontWeight: 700, fontSize: 12, cursor: "pointer",
+                  width: 30, height: 30, borderRadius: "50%", border: activeLine === id ? "2px solid var(--accent)" : "2px solid transparent",
+                  background: l.color, color: l.dark ? "#fff" : "var(--canvas)", fontWeight: 700, fontSize: 12, cursor: "pointer",
                 }}>{id}</button>
               ))}
             </div>
           )}
 
+          <section className="live-summary" aria-label="Synthèse opérationnelle des dernières 24 heures">
+            <div className="live-summary-heading">
+              <div>
+                <div className="disp live-summary-title">Synthèse opérationnelle</div>
+                <div className="live-summary-note">24 dernières heures · selon la recherche et le type sélectionnés</div>
+              </div>
+              <span className="live-summary-hint">Cliquer sur une carte filtre le fil</span>
+            </div>
+            <div className="live-summary-grid">
+              {[
+                { key: "actifs", label: "Signalements actifs", count: liveSummary.actifs, Icon: Activity },
+                { key: "nouveau", label: "Nouveaux signalements", count: liveSummary.nouveaux, Icon: AlertCircle },
+                { key: "pris_en_charge", label: "Signalements pris en charge", count: liveSummary.prisEnCharge, Icon: Clock },
+                { key: "interpellation", label: "Interpellations", count: liveSummary.interpellations, Icon: ShieldCheck },
+              ].map(({ key, label, count, Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`live-summary-card live-summary-card--${key}`}
+                  aria-pressed={filStatusFilter === key}
+                  aria-label={`${label} : ${count}. ${filStatusFilter === key ? "Cliquer pour retirer le filtre." : "Cliquer pour filtrer le fil."}`}
+                  onClick={() => setFilStatusFilter((current) => current === key ? "tous" : key)}
+                >
+                  <span className="live-summary-icon"><Icon size={18} strokeWidth={1.8} /></span>
+                  <span className="live-summary-copy">
+                    <span className="live-summary-label">{label}</span>
+                    <strong className="live-summary-count">{count}</strong>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+
           <div style={{ display: "flex", flexWrap: "wrap", gap: 20, padding: 20 }}>
             {/* Plan vertical de la ligne */}
-            <div style={{ flex: "1 1 560px", background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: "28px 24px 24px" }}>
+            <div style={{ flex: "1 1 560px", background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, padding: "28px 24px 24px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 8 }}>
                 <div className="disp" style={{ fontSize: 15, fontWeight: 800, color: line.color, textTransform: "uppercase", display: "flex", alignItems: "center", gap: 6 }}>
                   <MapPin size={14} /> {line.name} — {line.stations[0]} ↔ {line.stations[line.stations.length - 1]}
                 </div>
-                <button className="legend-toggle-btn" onClick={() => setShowLegend((v) => !v)} style={{ background: "#FFC14522", border: "1.5px solid #FFC145", color: "#FFC145", borderRadius: 8, padding: "9px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer", alignItems: "center", gap: 6 }}>
+                <button className="legend-toggle-btn" onClick={() => setShowLegend((v) => !v)} style={{ background: "var(--accent-soft)", border: "1.5px solid var(--accent)", color: "var(--accent)", borderRadius: 8, padding: "9px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer", alignItems: "center", gap: 6 }}>
                   {showLegend ? <X size={14} /> : <ChevronRight size={14} style={{ transform: "rotate(90deg)" }} />} Légende
                 </button>
               </div>
 
-              <div className={`legend-body${showLegend ? "" : " collapsed"}`} style={{ background: "#0A0D10", border: "1px solid #1E262D", borderRadius: 8, padding: "12px 14px", marginBottom: 20 }}>
+              <div className={`legend-body${showLegend ? "" : " collapsed"}`} style={{ background: "var(--canvas)", border: "1px solid var(--border-color)", borderRadius: 8, padding: "12px 14px", marginBottom: 20 }}>
                 <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
                     {Object.entries(TYPES).map(([k, v]) => (
-                      <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#A3ADB6" }}>
+                      <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-subtle)" }}>
                         <div style={{ width: 10, height: 10, borderRadius: "50%", background: v.color }} /> {v.short} — {v.label}
                       </div>
                     ))}
@@ -1006,16 +1066,16 @@ export default function Vigera() {
                     {Object.entries(STATUTS).map(([k, v]) => {
                       const Icon = v.icon;
                       return (
-                        <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#A3ADB6" }}>
+                        <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-subtle)" }}>
                           <div style={{ width: 16, height: 16, borderRadius: "50%", background: v.color, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            <Icon size={9} color="#0A0D10" />
+                            <Icon size={9} color="var(--canvas)" />
                           </div>
                           {v.label}
                         </div>
                       );
                     })}
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#A3ADB6" }}>
-                      <div style={{ width: 10, height: 10, borderRadius: "50%", border: "2px solid #FF5A2E" }} /> Signalement &lt; 15 min
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-subtle)" }}>
+                      <div style={{ width: 10, height: 10, borderRadius: "50%", border: "2px solid var(--danger)" }} /> Signalement &lt; 15 min
                     </div>
                   </div>
                 </div>
@@ -1028,13 +1088,13 @@ export default function Vigera() {
                   return (
                     <div key={name} style={{ display: "flex", gap: 14 }}>
                       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 16, flexShrink: 0 }}>
-                        <div style={{ width: 14, height: 14, borderRadius: "50%", background: "#0A0D10", border: `3px solid ${line.color}`, flexShrink: 0 }} />
+                        <div style={{ width: 14, height: 14, borderRadius: "50%", background: "var(--canvas)", border: `3px solid ${line.color}`, flexShrink: 0 }} />
                         {!isLast && <div style={{ width: 3, flex: 1, minHeight: 26, background: line.color, opacity: 0.5 }} />}
                       </div>
                       <div style={{ flex: 1, paddingBottom: 18 }}>
                         <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
                           <span style={{ fontSize: 14, fontWeight: 600 }}>{name}</span>
-                          {count > 0 && <span className="mono" style={{ fontSize: 10, color: "#8F99A3" }}>{count} sign.</span>}
+                          {count > 0 && <span className="mono" style={{ fontSize: 10, color: "var(--text-muted)" }}>{count} sign.</span>}
                         </div>
                         {pins.length > 0 && (
                           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8, minWidth: 0 }}>
@@ -1044,12 +1104,12 @@ export default function Vigera() {
                               const StatutIcon = STATUTS[s.statut].icon;
                               const statutColor = STATUTS[s.statut].color;
                               return (
-                                <div key={s.id} className="pin" onClick={() => setSelectedPin(s)} style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, cursor: "pointer", background: `${statutColor}1A`, border: "1px solid #1E262D", borderLeft: `4px solid ${statutColor}`, borderRadius: 6, padding: "6px 10px 6px 8px", transition: "transform 0.15s" }}>
+                                <div key={s.id} className="pin" onClick={() => setSelectedPin(s)} style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, cursor: "pointer", background: `${statutColor}1A`, border: "1px solid var(--border-color)", borderLeft: `4px solid ${statutColor}`, borderRadius: 6, padding: "6px 10px 6px 8px", transition: "transform 0.15s" }}>
                                   <div title={STATUTS[s.statut].label} style={{ width: 22, height: 22, borderRadius: "50%", background: statutColor, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, animation: fresh.pulse ? "pulse-ring 1.6s infinite" : "none" }}>
-                                    <StatutIcon size={12} color="#0A0D10" />
+                                    <StatutIcon size={12} color="var(--canvas)" />
                                   </div>
-                                  <span title={TYPES[s.type].label} className="mono" style={{ fontSize: 9, fontWeight: 700, background: TYPES[s.type].color, color: "#0A0D10", borderRadius: 4, padding: "2px 6px", flexShrink: 0 }}>{TYPES[s.type].short}</span>
-                                  <span style={{ fontSize: 12, color: "#B4BCC4", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.description}</span>
+                                  <span title={TYPES[s.type].label} className="mono" style={{ fontSize: 9, fontWeight: 700, background: TYPES[s.type].color, color: "var(--canvas)", borderRadius: 4, padding: "2px 6px", flexShrink: 0 }}>{TYPES[s.type].short}</span>
+                                  <span style={{ fontSize: 12, color: "var(--text-secondary)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.description}</span>
                                   <span className="mono" style={{ fontSize: 9, color: statutColor, flexShrink: 0, textTransform: "uppercase" }}>{STATUTS[s.statut].label}</span>
                                   <span className="mono" style={{ fontSize: 10, color: fresh.color, flexShrink: 0 }}>{fresh.label}</span>
                                 </div>
@@ -1067,25 +1127,27 @@ export default function Vigera() {
             {/* Fil de tous les signalements */}
             <div style={{ flex: "1 1 320px", display: "flex", flexDirection: "column", gap: 10, maxHeight: 780, overflowY: "auto" }}>
               <div>
-                <div className="disp" style={{ fontSize: 14, color: "#8F99A3", textTransform: "uppercase", display: "flex", alignItems: "center", gap: 6 }}>
+                <div className="disp" style={{ fontSize: 14, color: "var(--text-muted)", textTransform: "uppercase", display: "flex", alignItems: "center", gap: 6 }}>
                   <Activity size={14} /> Fil de tous les signalements
                 </div>
-                <div style={{ fontSize: 11, color: "#8F99A3", marginTop: 2 }}>Signalements des dernières 24 heures</div>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
+                  Signalements des dernières 24 heures{filStatusFilter !== "tous" && <> · filtre : {filStatusFilter === "actifs" ? "Actifs" : STATUTS[filStatusFilter].label}</>}
+                </div>
               </div>
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <div style={{ position: "relative", flex: "1 1 160px" }}>
-                  <Search size={13} style={{ position: "absolute", left: 9, top: 9, color: "#8F99A3" }} />
+                  <Search size={13} style={{ position: "absolute", left: 9, top: 9, color: "var(--text-muted)" }} />
                   <input
                     value={filSearch}
                     onChange={(e) => setFilSearch(e.target.value)}
                     placeholder="Station, mot-clé…"
-                    style={{ width: "100%", background: "#0A0D10", color: "#E8ECEF", border: "1px solid #1E262D", borderRadius: 6, padding: "7px 9px 7px 28px", fontSize: 12, boxSizing: "border-box" }}
+                    style={{ width: "100%", background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: "7px 9px 7px 28px", fontSize: 12, boxSizing: "border-box" }}
                   />
                 </div>
-                <select value={filTypeFilter} onChange={(e) => setFilTypeFilter(e.target.value)} style={{ background: "#0A0D10", color: "#E8ECEF", border: "1px solid #1E262D", borderRadius: 6, padding: "7px 8px", fontSize: 12 }}>
-                  <option value="tous" style={{ color: "#0A0D10", background: "#FFFFFF" }}>Tous les types</option>
-                  {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k} style={{ color: "#0A0D10", background: "#FFFFFF" }}>{v.label}</option>)}
+                <select value={filTypeFilter} onChange={(e) => setFilTypeFilter(e.target.value)} style={{ background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: "7px 8px", fontSize: 12 }}>
+                  <option value="tous" style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>Tous les types</option>
+                  {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{v.label}</option>)}
                 </select>
               </div>
 
@@ -1097,12 +1159,12 @@ export default function Vigera() {
                 const StatutIcon = statutInfo.icon;
                 const priosInfo = PRIORITES[s.priorite || "normale"];
                 return (
-                  <div key={s.id} style={{ background: "#12171C", border: "1px solid #1E262D", borderLeft: `4px solid ${priosInfo.rank === 2 ? priosInfo.color : statutInfo.color}`, borderRadius: 8, padding: 12 }}>
+                  <div key={s.id} style={{ background: "var(--surface-card)", border: "1px solid var(--border-color)", borderLeft: `4px solid ${priosInfo.rank === 2 ? priosInfo.color : statutInfo.color}`, borderRadius: 8, padding: 12 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 8 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                        <span className="mono" style={{ fontSize: 10, background: LINES[s.ligne].color, color: LINES[s.ligne].dark ? "#fff" : "#0A0D10", borderRadius: 4, padding: "1px 5px" }}>{s.ligne}</span>
+                        <span className="mono" style={{ fontSize: 10, background: LINES[s.ligne].color, color: LINES[s.ligne].dark ? "#fff" : "var(--canvas)", borderRadius: 4, padding: "1px 5px" }}>{s.ligne}</span>
                         <Icon size={15} color={TYPES[s.type].color} />
-                        <span title={TYPES[s.type].label} className="mono" style={{ fontSize: 9, fontWeight: 700, background: TYPES[s.type].color, color: "#0A0D10", borderRadius: 4, padding: "2px 6px" }}>{TYPES[s.type].short}</span>
+                        <span title={TYPES[s.type].label} className="mono" style={{ fontSize: 9, fontWeight: 700, background: TYPES[s.type].color, color: "var(--canvas)", borderRadius: 4, padding: "2px 6px" }}>{TYPES[s.type].short}</span>
                         {priosInfo.rank > 0 && (
                           <span title={`Priorité ${priosInfo.label}`} className="mono" style={{ fontSize: 9, fontWeight: 700, background: `${priosInfo.color}22`, color: priosInfo.color, border: `1px solid ${priosInfo.color}`, borderRadius: 4, padding: "2px 6px" }}>{priosInfo.short}</span>
                         )}
@@ -1110,43 +1172,43 @@ export default function Vigera() {
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                         <div title={statutInfo.label} style={{ width: 16, height: 16, borderRadius: "50%", background: statutInfo.color, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                          <StatutIcon size={9} color="#0A0D10" />
+                          <StatutIcon size={9} color="var(--canvas)" />
                         </div>
                         <span className="mono" style={{ fontSize: 10, color: fresh.color }}>{fresh.label}</span>
                       </div>
                     </div>
-                    <div style={{ fontSize: 13, color: "#B4BCC4", marginTop: 6, lineHeight: 1.4 }}>{s.description}</div>
+                    <div style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 6, lineHeight: 1.4 }}>{s.description}</div>
                     <div style={{ marginTop: 10 }}>
-                      <a href={`tel:${PC_PHONE}`} style={{ display: "flex", background: "#DC262622", border: "1px solid #DC2626", color: "#DC2626", borderRadius: 6, padding: "7px 0", fontSize: 12, fontWeight: 700, cursor: "pointer", alignItems: "center", justifyContent: "center", gap: 5, textDecoration: "none" }}>
+                      <a href={`tel:${PC_PHONE}`} style={{ display: "flex", background: "var(--danger-soft)", border: "1px solid var(--danger)", color: "var(--danger)", borderRadius: 6, padding: "7px 0", fontSize: 12, fontWeight: 700, cursor: "pointer", alignItems: "center", justifyContent: "center", gap: 5, textDecoration: "none" }}>
                         <Phone size={13} /> Appeler PC
                       </a>
                     </div>
                     <div style={{ display: "flex", flexWrap: "wrap", rowGap: 8, justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
-                      <span className="mono" style={{ fontSize: 11, color: "#8F99A3" }}>
+                      <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
                         <Users size={11} style={{ verticalAlign: -2, marginRight: 3 }} />{s.nb_personnes} · {equipeLabel(s)} · {fmtTime(tsMs)}
                       </span>
                       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
                         {canEditSignalement(s) && (
-                          <button onClick={() => editSignalement(s)} title="Modifier ce signalement" style={{ background: "none", border: "1px solid #1E262D", color: "#A3ADB6", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
+                          <button onClick={() => editSignalement(s)} title="Modifier ce signalement" style={{ background: "none", border: "1px solid var(--border-color)", color: "var(--text-subtle)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
                             <Pencil size={11} /> Modifier
                           </button>
                         )}
-                        <button onClick={() => duplicateSignalement(s)} title="Dupliquer ce signalement — pré-remplit un nouveau signalement avec les mêmes infos" style={{ background: "none", border: "1px solid #1E262D", color: "#A3ADB6", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
+                        <button onClick={() => duplicateSignalement(s)} title="Dupliquer ce signalement — pré-remplit un nouveau signalement avec les mêmes infos" style={{ background: "none", border: "1px solid var(--border-color)", color: "var(--text-subtle)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
                           <Copy size={11} /> Dupliquer
                         </button>
                         {profile?.role === "admin" && (
-                          <button onClick={() => deleteSignalement(s.id)} title="Supprimer définitivement ce signalement (admin)" style={{ background: "none", border: "1px solid #DC2626", color: "#DC2626", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
+                          <button className="btn-danger" onClick={() => deleteSignalement(s.id)} title="Supprimer définitivement ce signalement (admin)" style={{ background: "none", border: "1px solid var(--danger)", color: "var(--danger)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
                             <Trash2 size={11} />
                           </button>
                         )}
                         {profile?.role === "operateur_video" && (
-                          <button onClick={() => { const open = trackingId === s.id; setTrackingId(open ? null : s.id); setTrackLigne(s.derniere_position_ligne || s.ligne); setTrackStation(s.derniere_position_station || s.station); }} title="Mettre à jour la position suivie de cet individu" style={{ background: trackingId === s.id ? "#38BDF822" : "none", border: "1px solid #38BDF8", color: "#38BDF8", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
+                          <button onClick={() => { const open = trackingId === s.id; setTrackingId(open ? null : s.id); setTrackLigne(s.derniere_position_ligne || s.ligne); setTrackStation(s.derniere_position_station || s.station); }} title="Mettre à jour la position suivie de cet individu" style={{ background: trackingId === s.id ? "var(--accent-soft)" : "none", border: "1px solid var(--accent)", color: "var(--accent)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
                             <Navigation size={11} /> Suivre
                           </button>
                         )}
                         {canEditStatut ? (
-                        <select value={s.statut} onChange={(e) => updateStatut(s, e.target.value)} style={{ background: "#0A0D10", color: statutInfo.color, border: `1px solid ${statutInfo.color}`, borderRadius: 4, fontSize: 11, padding: "3px 6px", colorScheme: "light" }}>
-                          {Object.entries(STATUTS).map(([k, v]) => <option key={k} value={k} style={{ color: "#0A0D10", background: "#FFFFFF" }}>{v.label}</option>)}
+                        <select value={s.statut} onChange={(e) => updateStatut(s, e.target.value)} style={{ background: "var(--canvas)", color: statutInfo.color, border: `1px solid ${statutInfo.color}`, borderRadius: 4, fontSize: 11, padding: "3px 6px", colorScheme: "dark" }}>
+                          {Object.entries(STATUTS).map(([k, v]) => <option key={k} value={k} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{v.label}</option>)}
                         </select>
                         ) : (
                           <span className="mono" style={{ fontSize: 11, color: statutInfo.color, border: `1px solid ${statutInfo.color}`, borderRadius: 4, padding: "3px 6px" }}>{statutInfo.label}</span>
@@ -1158,18 +1220,18 @@ export default function Vigera() {
                         <select
                           value={trackLigne}
                           onChange={(e) => { const newLigne = e.target.value; setTrackLigne(newLigne); setTrackStation(LINES[newLigne].stations[0]); }}
-                          style={{ background: "#0A0D10", color: "#E8ECEF", border: "1px solid #38BDF8", borderRadius: 4, padding: "5px 6px", fontSize: 12, colorScheme: "light" }}
+                          style={{ background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--accent)", borderRadius: 4, padding: "5px 6px", fontSize: 12, colorScheme: "dark" }}
                         >
-                          {Object.entries(LINES).map(([id, l]) => <option key={id} value={id} style={{ color: "#0A0D10", background: "#FFFFFF" }}>{l.name}</option>)}
+                          {Object.entries(LINES).map(([id, l]) => <option key={id} value={id} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{l.name}</option>)}
                         </select>
-                        <select value={trackStation} onChange={(e) => setTrackStation(e.target.value)} style={{ flex: 1, minWidth: 140, background: "#0A0D10", color: "#E8ECEF", border: "1px solid #38BDF8", borderRadius: 4, padding: "5px 6px", fontSize: 12, colorScheme: "light" }}>
-                          {LINES[trackLigne].stations.map((st) => <option key={st} value={st} style={{ color: "#0A0D10", background: "#FFFFFF" }}>{st}</option>)}
+                        <select value={trackStation} onChange={(e) => setTrackStation(e.target.value)} style={{ flex: 1, minWidth: 140, background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--accent)", borderRadius: 4, padding: "5px 6px", fontSize: 12, colorScheme: "dark" }}>
+                          {LINES[trackLigne].stations.map((st) => <option key={st} value={st} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{st}</option>)}
                         </select>
-                        <button onClick={() => updatePosition(s)} style={{ background: "#38BDF8", color: "#0A0D10", border: "none", borderRadius: 4, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>OK</button>
+                        <button className="btn-primary" onClick={() => updatePosition(s)} style={{ background: "var(--accent)", color: "var(--canvas)", border: "none", borderRadius: 4, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>OK</button>
                       </div>
                     )}
                     {s.derniere_position_station && (
-                      <div style={{ fontSize: 11, color: "#38BDF8", marginTop: 6 }}>
+                      <div style={{ fontSize: 11, color: "var(--accent)", marginTop: 6 }}>
                         <Navigation size={10} style={{ verticalAlign: -1, marginRight: 3 }} />
                         Dernière position suivie : <span style={{ fontWeight: 600 }}>{s.derniere_position_station}</span>
                         {s.derniere_position_at && <> · {fmtTime(new Date(s.derniere_position_at).getTime())}</>}
@@ -1177,18 +1239,18 @@ export default function Vigera() {
                           <span
                             className="mono"
                             onClick={() => setExpandedTrajId(expandedTrajId === s.id ? null : s.id)}
-                            style={{ color: "#8F99A3", cursor: "pointer", textDecoration: "underline", marginLeft: 4 }}
+                            style={{ color: "var(--text-muted)", cursor: "pointer", textDecoration: "underline", marginLeft: 4 }}
                           >
                             · {s.trajectoire.length} positions enregistrées {expandedTrajId === s.id ? "▲" : "▼"}
                           </span>
                         )}
                         {expandedTrajId === s.id && s.trajectoire?.length > 0 && (
-                          <div style={{ marginTop: 6, paddingLeft: 14, borderLeft: "2px solid #38BDF855", display: "flex", flexDirection: "column", gap: 4 }}>
+                          <div style={{ marginTop: 6, paddingLeft: 14, borderLeft: "2px solid var(--accent)55", display: "flex", flexDirection: "column", gap: 4 }}>
                             {[...s.trajectoire].reverse().map((pos, i) => (
-                              <div key={i} style={{ color: "#B4BCC4" }}>
+                              <div key={i} style={{ color: "var(--text-secondary)" }}>
                                 <span style={{ fontWeight: 600 }}>{pos.station}</span>
                                 {pos.at && <> · {fmtDateTime(new Date(pos.at).getTime())}</>}
-                                {pos.par && <span style={{ color: "#8F99A3" }}> · {pos.par}</span>}
+                                {pos.par && <span style={{ color: "var(--text-muted)" }}> · {pos.par}</span>}
                               </div>
                             ))}
                           </div>
@@ -1196,53 +1258,58 @@ export default function Vigera() {
                       </div>
                     )}
                     {s.statut !== "nouveau" && s.statut_agent && (
-                      <div style={{ fontSize: 11, color: "#8F99A3", marginTop: 6 }}>
-                        {statutInfo.action} <span style={{ color: "#B4BCC4" }}>{canEditStatut ? `${s.statut_agent.equipe} (${s.statut_agent.nom})` : s.statut_agent.equipe}</span>
+                      <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 6 }}>
+                        {statutInfo.action} <span style={{ color: "var(--text-secondary)" }}>{canEditStatut ? `${s.statut_agent.equipe} (${s.statut_agent.nom})` : s.statut_agent.equipe}</span>
                         {s.statut_updated_at && <> · {fmtTime(new Date(s.statut_updated_at).getTime())}</>}
                       </div>
                     )}
                   </div>
                 );
               })}
-              {filFeed.length === 0 && <div style={{ fontSize: 13, color: "#8F99A3" }}>Aucun signalement ne correspond.</div>}
+              {filFeed.length === 0 && (
+                <div className="live-feed-empty">
+                  Aucun signalement ne correspond à cette catégorie et aux filtres actuels.
+                </div>
+              )}
+              {filFeed.length === 0 && <div style={{ fontSize: 13, color: "var(--text-muted)" }}>Aucun signalement ne correspond.</div>}
             </div>
           </div>
         </>
       ) : (
         <div style={{ padding: 20, display: "flex", flexWrap: "wrap", gap: 20 }}>
-          <div style={{ flex: "1 1 100%", background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 20 }}>
+          <div style={{ flex: "1 1 100%", background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, padding: 20 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-              <div className="disp" style={{ fontSize: 14, color: "#8F99A3", textTransform: "uppercase" }}>Recherche par période</div>
-              <button onClick={exportStatsPDF} disabled={pdfBusy} style={{ background: "none", border: "1px solid #FF5A2E", color: "#FF5A2E", borderRadius: 6, padding: "7px 12px", fontSize: 12, fontWeight: 600, cursor: pdfBusy ? "default" : "pointer", opacity: pdfBusy ? 0.6 : 1, display: "flex", alignItems: "center", gap: 6 }}>
+              <div className="disp" style={{ fontSize: 14, color: "var(--text-muted)", textTransform: "uppercase" }}>Recherche par période</div>
+              <button className="btn-secondary" onClick={exportStatsPDF} disabled={pdfBusy} style={{ background: "none", border: "1px solid var(--accent)", color: "var(--accent)", borderRadius: 6, padding: "7px 12px", fontSize: 12, fontWeight: 600, cursor: pdfBusy ? "default" : "pointer", opacity: pdfBusy ? 0.6 : 1, display: "flex", alignItems: "center", gap: 6 }}>
                 <FileDown size={14} /> {pdfBusy ? "Génération…" : "Exporter en PDF"}
               </button>
             </div>
             <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: 16 }}>
               <div>
-                <label style={{ fontSize: 11, color: "#A3ADB6", display: "block", marginBottom: 4 }}>Du</label>
-                <input type="date" value={searchStart} onChange={(e) => setSearchStart(e.target.value)} style={{ background: "#0A0D10", color: "#E8ECEF", border: "1px solid #1E262D", borderRadius: 6, padding: "8px 10px", colorScheme: "dark" }} />
+                <label style={{ fontSize: 11, color: "var(--text-subtle)", display: "block", marginBottom: 4 }}>Du</label>
+                <input type="date" value={searchStart} onChange={(e) => setSearchStart(e.target.value)} style={{ background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: "8px 10px", colorScheme: "dark" }} />
               </div>
               <div>
-                <label style={{ fontSize: 11, color: "#A3ADB6", display: "block", marginBottom: 4 }}>Au</label>
-                <input type="date" value={searchEnd} onChange={(e) => setSearchEnd(e.target.value)} style={{ background: "#0A0D10", color: "#E8ECEF", border: "1px solid #1E262D", borderRadius: 6, padding: "8px 10px", colorScheme: "dark" }} />
+                <label style={{ fontSize: 11, color: "var(--text-subtle)", display: "block", marginBottom: 4 }}>Au</label>
+                <input type="date" value={searchEnd} onChange={(e) => setSearchEnd(e.target.value)} style={{ background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: "8px 10px", colorScheme: "dark" }} />
               </div>
               <div>
-                <label style={{ fontSize: 11, color: "#A3ADB6", display: "block", marginBottom: 4 }}>Type</label>
-                <select value={searchType} onChange={(e) => setSearchType(e.target.value)} style={{ background: "#0A0D10", color: "#E8ECEF", border: "1px solid #1E262D", borderRadius: 6, padding: "8px 10px", colorScheme: "light" }}>
-                  <option value="all" style={{ color: "#0A0D10", background: "#FFFFFF" }}>Tous types</option>
-                  {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k} style={{ color: "#0A0D10", background: "#FFFFFF" }}>{v.label}</option>)}
+                <label style={{ fontSize: 11, color: "var(--text-subtle)", display: "block", marginBottom: 4 }}>Type</label>
+                <select value={searchType} onChange={(e) => setSearchType(e.target.value)} style={{ background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: "8px 10px", colorScheme: "dark" }}>
+                  <option value="all" style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>Tous types</option>
+                  {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{v.label}</option>)}
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: 11, color: "#A3ADB6", display: "block", marginBottom: 4 }}>Ligne</label>
-                <select value={searchLine} onChange={(e) => setSearchLine(e.target.value)} style={{ background: "#0A0D10", color: "#E8ECEF", border: "1px solid #1E262D", borderRadius: 6, padding: "8px 10px", colorScheme: "light" }}>
-                  <option value="all" style={{ color: "#0A0D10", background: "#FFFFFF" }}>Toutes lignes</option>
-                  {Object.entries(LINES).map(([id, l]) => <option key={id} value={id} style={{ color: "#0A0D10", background: "#FFFFFF" }}>{l.name}</option>)}
+                <label style={{ fontSize: 11, color: "var(--text-subtle)", display: "block", marginBottom: 4 }}>Ligne</label>
+                <select value={searchLine} onChange={(e) => setSearchLine(e.target.value)} style={{ background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: "8px 10px", colorScheme: "dark" }}>
+                  <option value="all" style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>Toutes lignes</option>
+                  {Object.entries(LINES).map(([id, l]) => <option key={id} value={id} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{l.name}</option>)}
                 </select>
               </div>
               {(searchStart !== todayStr() || searchEnd !== todayStr() || searchType !== "all" || searchLine !== "all") && (
                 <div style={{ display: "flex", alignItems: "flex-end" }}>
-                  <button onClick={() => { setSearchStart(todayStr()); setSearchEnd(todayStr()); setSearchType("all"); setSearchLine("all"); }} style={{ background: "none", border: "1px solid #1E262D", color: "#8F99A3", borderRadius: 6, padding: "8px 12px", fontSize: 12, cursor: "pointer" }}>
+                  <button onClick={() => { setSearchStart(todayStr()); setSearchEnd(todayStr()); setSearchType("all"); setSearchLine("all"); }} style={{ background: "none", border: "1px solid var(--border-color)", color: "var(--text-muted)", borderRadius: 6, padding: "8px 12px", fontSize: 12, cursor: "pointer" }}>
                     Réinitialiser
                   </button>
                 </div>
@@ -1251,74 +1318,74 @@ export default function Vigera() {
 
             <div style={{ fontSize: 14, marginBottom: 12 }}>
               <strong>{searchResults.length}</strong> signalement{searchResults.length > 1 ? "s" : ""} trouvé{searchResults.length > 1 ? "s" : ""}
-              <span style={{ color: "#8F99A3" }}> — {Object.entries(TYPES).filter(([k]) => searchBreakdown[k] > 0).map(([k, v]) => `${searchBreakdown[k]} ${v.label.toLowerCase()}`).join(" · ") || "aucun détail"}</span>
+              <span style={{ color: "var(--text-muted)" }}> — {Object.entries(TYPES).filter(([k]) => searchBreakdown[k] > 0).map(([k, v]) => `${searchBreakdown[k]} ${v.label.toLowerCase()}`).join(" · ") || "aucun détail"}</span>
             </div>
 
             {searchResults.length > 0 && (
-              <div style={{ maxHeight: 260, overflowY: "auto", border: "1px solid #1E262D", borderRadius: 8 }}>
+              <div style={{ maxHeight: 260, overflowY: "auto", border: "1px solid var(--border-color)", borderRadius: 8 }}>
                 {searchResults.map((s) => (
-                  <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderBottom: "1px solid #1E262D", fontSize: 12 }}>
-                    <span className="mono" style={{ fontSize: 10, background: LINES[s.ligne].color, color: LINES[s.ligne].dark ? "#fff" : "#0A0D10", borderRadius: 4, padding: "1px 5px" }}>{s.ligne}</span>
+                  <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderBottom: "1px solid var(--border-color)", fontSize: 12 }}>
+                    <span className="mono" style={{ fontSize: 10, background: LINES[s.ligne].color, color: LINES[s.ligne].dark ? "#fff" : "var(--canvas)", borderRadius: 4, padding: "1px 5px" }}>{s.ligne}</span>
                     <span style={{ flex: 1 }}>{s.station} — {TYPES[s.type].label}</span>
                     <span className="mono" style={{ color: STATUTS[s.statut].color }}>{STATUTS[s.statut].label}</span>
-                    <span className="mono" style={{ color: "#8F99A3" }}>{new Date(s.created_at).toLocaleDateString("fr-FR")} {fmtTime(new Date(s.created_at).getTime())}</span>
+                    <span className="mono" style={{ color: "var(--text-muted)" }}>{new Date(s.created_at).toLocaleDateString("fr-FR")} {fmtTime(new Date(s.created_at).getTime())}</span>
                   </div>
                 ))}
               </div>
             )}
           </div>
 
-          <div style={{ flex: "1 1 320px", background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 20 }}>
-            <div className="disp" style={{ fontSize: 14, color: "#8F99A3", textTransform: "uppercase", marginBottom: 16 }}>Signalements par station</div>
+          <div style={{ flex: "1 1 320px", background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, padding: 20 }}>
+            <div className="disp" style={{ fontSize: 14, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 16 }}>Signalements par station</div>
             {Object.entries(statsStationCounts).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([key, count]) => {
               const [lineId, station] = key.split("__");
               const max = Math.max(...Object.values(statsStationCounts));
               return (
                 <div key={key} style={{ marginBottom: 10 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 4 }}>
-                    <span><span className="mono" style={{ fontSize: 10, background: LINES[lineId].color, color: LINES[lineId].dark ? "#fff" : "#0A0D10", borderRadius: 4, padding: "1px 5px", marginRight: 6 }}>{lineId}</span>{station}</span>
-                    <span className="mono" style={{ color: "#A3ADB6" }}>{count}</span>
+                    <span><span className="mono" style={{ fontSize: 10, background: LINES[lineId].color, color: LINES[lineId].dark ? "#fff" : "var(--canvas)", borderRadius: 4, padding: "1px 5px", marginRight: 6 }}>{lineId}</span>{station}</span>
+                    <span className="mono" style={{ color: "var(--text-subtle)" }}>{count}</span>
                   </div>
-                  <div style={{ height: 6, background: "#1E262D", borderRadius: 3 }}>
-                    <div style={{ height: 6, width: `${(count / max) * 100}%`, background: "#FF5A2E", borderRadius: 3 }} />
+                  <div style={{ height: 6, background: "var(--border-color)", borderRadius: 3 }}>
+                    <div style={{ height: 6, width: `${(count / max) * 100}%`, background: "var(--accent)", borderRadius: 3 }} />
                   </div>
                 </div>
               );
             })}
-            {Object.keys(statsStationCounts).length === 0 && <div style={{ fontSize: 13, color: "#8F99A3" }}>Pas de données sur cette période.</div>}
+            {Object.keys(statsStationCounts).length === 0 && <div style={{ fontSize: 13, color: "var(--text-muted)" }}>Pas de données sur cette période.</div>}
           </div>
 
-          <div style={{ flex: "1 1 280px", background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 20 }}>
-            <div className="disp" style={{ fontSize: 14, color: "#8F99A3", textTransform: "uppercase", marginBottom: 16, display: "flex", alignItems: "center", gap: 6 }}>
+          <div style={{ flex: "1 1 280px", background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, padding: 20 }}>
+            <div className="disp" style={{ fontSize: 14, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 16, display: "flex", alignItems: "center", gap: 6 }}>
               <Clock size={14} /> Créneaux horaires
             </div>
             {byHourBucket.map(([bucket, count]) => (
-              <div key={bucket} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "6px 0", borderBottom: "1px solid #1E262D" }}>
+              <div key={bucket} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "6px 0", borderBottom: "1px solid var(--border-color)" }}>
                 <span className="mono">{bucket}</span>
-                <span style={{ color: "#A3ADB6" }}>{count} signalement{count > 1 ? "s" : ""}</span>
+                <span style={{ color: "var(--text-subtle)" }}>{count} signalement{count > 1 ? "s" : ""}</span>
               </div>
             ))}
-            {byHourBucket.length === 0 && <div style={{ fontSize: 13, color: "#8F99A3" }}>Pas de données sur cette période.</div>}
+            {byHourBucket.length === 0 && <div style={{ fontSize: 13, color: "var(--text-muted)" }}>Pas de données sur cette période.</div>}
           </div>
 
-          <div style={{ flex: "1 1 100%", minWidth: 0, background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 20 }}>
-            <div className="disp" style={{ fontSize: 14, color: "#8F99A3", textTransform: "uppercase", marginBottom: 4 }}>Carte de chaleur — station × heure</div>
-            <div style={{ fontSize: 12, color: "#8F99A3", marginBottom: 16 }}>Top 10 stations sur la période, intensité par tranche horaire (0h–23h). Vient en complément des compteurs ci-dessus, ne les remplace pas.</div>
-            {heatmapData.rows.length === 0 && <div style={{ fontSize: 13, color: "#8F99A3" }}>Pas de données sur cette période.</div>}
+          <div style={{ flex: "1 1 100%", minWidth: 0, background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, padding: 20 }}>
+            <div className="disp" style={{ fontSize: 14, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 4 }}>Carte de chaleur — station × heure</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 16 }}>Top 10 stations sur la période, intensité par tranche horaire (0h–23h). Vient en complément des compteurs ci-dessus, ne les remplace pas.</div>
+            {heatmapData.rows.length === 0 && <div style={{ fontSize: 13, color: "var(--text-muted)" }}>Pas de données sur cette période.</div>}
             {heatmapData.rows.length > 0 && (
               <>
-                <div style={{ overflowX: "auto", maxWidth: "100%" }}>
-                  <div style={{ display: "grid", gridTemplateColumns: `150px repeat(24, 24px)`, gap: 3, alignItems: "center", minWidth: 150 + 24 * 27 }}>
-                    <div />
+                <div className="heatmap-scroll">
+                  <div className="heatmap-grid" style={{ display: "grid", gridTemplateColumns: "150px repeat(24, 30px)", gap: 4, alignItems: "center", minWidth: 150 + 24 * 34 }}>
+                    <div className="heatmap-corner" aria-hidden="true" />
                     {Array.from({ length: 24 }).map((_, h) => (
-                      <div key={`h-${h}`} className="mono" style={{ fontSize: 9, color: "#8F99A3", textAlign: "center" }}>{h % 3 === 0 ? h : ""}</div>
+                      <div key={`h-${h}`} className="heatmap-hour mono">{h}h</div>
                     ))}
                     {heatmapData.rows.map(({ key, hours }) => {
                       const [lineId, station] = key.split("__");
                       return (
                         <React.Fragment key={key}>
-                          <div style={{ fontSize: 11, color: "#E8ECEF", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center", gap: 4 }}>
-                            <span className="mono" style={{ fontSize: 9, background: LINES[lineId].color, color: LINES[lineId].dark ? "#fff" : "#0A0D10", borderRadius: 3, padding: "0 4px", flexShrink: 0 }}>{lineId}</span>
+                          <div className="heatmap-station" title={station} style={{ fontSize: 11, color: "var(--text-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center", gap: 4 }}>
+                            <span className="mono" style={{ fontSize: 9, background: LINES[lineId].color, color: LINES[lineId].dark ? "#fff" : "var(--canvas)", borderRadius: 3, padding: "0 4px", flexShrink: 0 }}>{lineId}</span>
                             <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{station}</span>
                           </div>
                           {hours.map((count, h) => {
@@ -1326,10 +1393,12 @@ export default function Vigera() {
                             return (
                               <div
                                 key={h}
-                                title={`${station} · ${h}h–${(h + 1) % 24}h · ${count} signalement${count > 1 ? "s" : ""}`}
-                                style={{ width: 24, height: 22, borderRadius: 4, background: bg, display: "flex", alignItems: "center", justifyContent: "center" }}
+                                className="heatmap-cell"
+                                title={`${station} — de ${h} h à ${(h + 1) % 24} h : ${count} signalement${count > 1 ? "s" : ""}`}
+                                aria-label={`${station}, de ${h} h à ${(h + 1) % 24} h, ${count} signalement${count > 1 ? "s" : ""}`}
+                                style={{ width: 30, height: 26, borderRadius: 4, background: bg, display: "flex", alignItems: "center", justifyContent: "center" }}
                               >
-                                {count > 0 && <span className="mono" style={{ fontSize: 10, fontWeight: 700, color: fg }}>{count}</span>}
+                                {count > 0 && <span className="heatmap-value mono" style={{ fontSize: 10, fontWeight: 700, color: fg }}>{count}</span>}
                               </div>
                             );
                           })}
@@ -1338,8 +1407,8 @@ export default function Vigera() {
                     })}
                   </div>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 16, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 11, color: "#8F99A3" }}>Intensité :</span>
+                <div className="heatmap-legend" style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 16, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Intensité :</span>
                   {[
                     { count: 0, label: "Aucun" },
                     { count: 1, label: "Modéré (1 fait)" },
@@ -1348,8 +1417,8 @@ export default function Vigera() {
                   ].map(({ count, label }) => {
                     const { bg } = heatColor(count);
                     return (
-                      <span key={label} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, color: "#A3ADB6" }}>
-                        <span style={{ width: 14, height: 14, borderRadius: 3, background: bg, display: "inline-block" }} />
+                      <span key={label} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--text-subtle)" }}>
+                        <span className="heatmap-swatch" style={{ width: 14, height: 14, borderRadius: 3, background: bg, display: "inline-block" }} />
                         {label}
                       </span>
                     );
@@ -1359,31 +1428,31 @@ export default function Vigera() {
             )}
           </div>
 
-          <div style={{ flex: "1 1 100%", background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 20 }}>
-            <div className="disp" style={{ fontSize: 14, color: "#8F99A3", textTransform: "uppercase", marginBottom: 4 }}>Récurrences détectées</div>
-            <div style={{ fontSize: 12, color: "#8F99A3", marginBottom: 16 }}>Signalements probablement liés au même groupe : même ligne (toutes stations confondues, utile pour un groupe qui se déplace), descriptions partageant au moins 2 mots-clés.</div>
-            {clusters.length === 0 && <div style={{ fontSize: 13, color: "#8F99A3" }}>Aucune récurrence détectée sur cette période.</div>}
+          <div style={{ flex: "1 1 100%", background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, padding: 20 }}>
+            <div className="disp" style={{ fontSize: 14, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 4 }}>Récurrences détectées</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 16 }}>Signalements probablement liés au même groupe : même ligne (toutes stations confondues, utile pour un groupe qui se déplace), descriptions partageant au moins 2 mots-clés.</div>
+            {clusters.length === 0 && <div style={{ fontSize: 13, color: "var(--text-muted)" }}>Aucune récurrence détectée sur cette période.</div>}
             {clusters.map((c, i) => (
-              <div key={i} style={{ background: "#0A0D10", border: "1px solid #1E262D", borderLeft: "4px solid #FFC145", borderRadius: 8, padding: 14, marginBottom: 12 }}>
+              <div key={i} style={{ background: "var(--canvas)", border: "1px solid var(--border-color)", borderLeft: "4px solid var(--gold)", borderRadius: 8, padding: 14, marginBottom: 12 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
                   <div style={{ fontSize: 14, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
-                    <span className="mono" style={{ fontSize: 11, background: LINES[c.ligne].color, color: LINES[c.ligne].dark ? "#fff" : "#0A0D10", borderRadius: 4, padding: "2px 7px" }}>{LINES[c.ligne].name}</span>
-                    <span style={{ fontWeight: 400, color: "#A3ADB6", fontSize: 13 }}>— {c.items.length} signalements liés</span>
+                    <span className="mono" style={{ fontSize: 11, background: LINES[c.ligne].color, color: LINES[c.ligne].dark ? "#fff" : "var(--canvas)", borderRadius: 4, padding: "2px 7px" }}>{LINES[c.ligne].name}</span>
+                    <span style={{ fontWeight: 400, color: "var(--text-subtle)", fontSize: 13 }}>— {c.items.length} signalements liés</span>
                   </div>
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     {c.sharedWords.map((w) => (
-                      <span key={w} className="mono" style={{ fontSize: 10, background: "#FFC1451A", color: "#FFC145", border: "1px solid #FFC14555", borderRadius: 4, padding: "2px 7px" }}>{w}</span>
+                      <span key={w} className="mono" style={{ fontSize: 10, background: "var(--gold-faint)", color: "var(--gold)", border: "1px solid var(--gold-outline)", borderRadius: 4, padding: "2px 7px" }}>{w}</span>
                     ))}
                   </div>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {c.items.map((item, idx) => (
                     <div key={item.id} style={{ display: "flex", gap: 10, fontSize: 13, alignItems: "flex-start", flexWrap: "wrap" }}>
-                      <span className="mono" style={{ fontSize: 10, color: "#8F99A3", flexShrink: 0, paddingTop: 2 }}>{idx + 1}.</span>
+                      <span className="mono" style={{ fontSize: 10, color: "var(--text-muted)", flexShrink: 0, paddingTop: 2 }}>{idx + 1}.</span>
                       <span style={{ fontWeight: 600, flexShrink: 0 }}>{item.station}</span>
-                      <span className="mono" style={{ fontSize: 9, fontWeight: 700, background: TYPES[item.type].color, color: "#0A0D10", borderRadius: 3, padding: "2px 5px", flexShrink: 0 }}>{TYPES[item.type].short}</span>
-                      <span style={{ color: "#B4BCC4", flex: 1, minWidth: 120 }}>{item.description}</span>
-                      <span className="mono" style={{ fontSize: 11, color: "#8F99A3", flexShrink: 0, whiteSpace: "nowrap" }}>{fmtDateTime(new Date(item.created_at).getTime())}</span>
+                      <span className="mono" style={{ fontSize: 9, fontWeight: 700, background: TYPES[item.type].color, color: "var(--canvas)", borderRadius: 3, padding: "2px 5px", flexShrink: 0 }}>{TYPES[item.type].short}</span>
+                      <span style={{ color: "var(--text-secondary)", flex: 1, minWidth: 120 }}>{item.description}</span>
+                      <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0, whiteSpace: "nowrap" }}>{fmtDateTime(new Date(item.created_at).getTime())}</span>
                     </div>
                   ))}
                 </div>
@@ -1392,33 +1461,33 @@ export default function Vigera() {
           </div>
 
           {profile?.role === "operateur_video" && (
-            <div style={{ flex: "1 1 100%", minWidth: 0, background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 20 }}>
+            <div style={{ flex: "1 1 100%", minWidth: 0, background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, padding: 20 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
-                <div className="disp" style={{ fontSize: 14, color: "#8F99A3", textTransform: "uppercase", display: "flex", alignItems: "center", gap: 6 }}>
+                <div className="disp" style={{ fontSize: 14, color: "var(--text-muted)", textTransform: "uppercase", display: "flex", alignItems: "center", gap: 6 }}>
                   <Navigation size={14} /> Signalements suivis
                 </div>
-                <button onClick={exportSuiviPDF} disabled={pdfBusy} style={{ background: "none", border: "1px solid #38BDF8", color: "#38BDF8", borderRadius: 6, padding: "7px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
+                <button onClick={exportSuiviPDF} disabled={pdfBusy} style={{ background: "none", border: "1px solid var(--accent)", color: "var(--accent)", borderRadius: 6, padding: "7px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
                   <FileDown size={13} /> {pdfBusy ? "Génération…" : "Exporter en PDF"}
                 </button>
               </div>
-              <div style={{ fontSize: 12, color: "#8F99A3", marginBottom: 16 }}>Signalements avec au moins une position enregistrée, sur la période affichée ci-dessus.</div>
-              {trackedSignalements.length === 0 && <div style={{ fontSize: 13, color: "#8F99A3" }}>Aucun signalement suivi sur cette période.</div>}
+              <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 16 }}>Signalements avec au moins une position enregistrée, sur la période affichée ci-dessus.</div>
+              {trackedSignalements.length === 0 && <div style={{ fontSize: 13, color: "var(--text-muted)" }}>Aucun signalement suivi sur cette période.</div>}
               {trackedSignalements.map((s) => (
-                <div key={s.id} style={{ background: "#0A0D10", border: "1px solid #1E262D", borderLeft: "4px solid #38BDF8", borderRadius: 8, padding: 14, marginBottom: 12 }}>
+                <div key={s.id} style={{ background: "var(--canvas)", border: "1px solid var(--border-color)", borderLeft: "4px solid var(--accent)", borderRadius: 8, padding: 14, marginBottom: 12 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-                    <span className="mono" style={{ fontSize: 11, background: LINES[s.ligne].color, color: LINES[s.ligne].dark ? "#fff" : "#0A0D10", borderRadius: 4, padding: "2px 7px" }}>{s.ligne}</span>
-                    <span className="mono" style={{ fontSize: 9, fontWeight: 700, background: TYPES[s.type].color, color: "#0A0D10", borderRadius: 4, padding: "2px 6px" }}>{TYPES[s.type].short}</span>
+                    <span className="mono" style={{ fontSize: 11, background: LINES[s.ligne].color, color: LINES[s.ligne].dark ? "#fff" : "var(--canvas)", borderRadius: 4, padding: "2px 7px" }}>{s.ligne}</span>
+                    <span className="mono" style={{ fontSize: 9, fontWeight: 700, background: TYPES[s.type].color, color: "var(--canvas)", borderRadius: 4, padding: "2px 6px" }}>{TYPES[s.type].short}</span>
                     <span style={{ fontWeight: 700, fontSize: 14 }}>{s.station}</span>
-                    <span style={{ color: "#A3ADB6", fontSize: 13 }}>— {s.description}</span>
+                    <span style={{ color: "var(--text-subtle)", fontSize: 13 }}>— {s.description}</span>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingLeft: 4 }}>
                     {[...s.trajectoire].reverse().map((pos, idx) => (
-                      <div key={idx} style={{ fontSize: 12, color: "#B4BCC4" }}>
-                        <span className="mono" style={{ fontSize: 10, color: "#8F99A3" }}>{s.trajectoire.length - idx}.</span>{" "}
+                      <div key={idx} style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                        <span className="mono" style={{ fontSize: 10, color: "var(--text-muted)" }}>{s.trajectoire.length - idx}.</span>{" "}
                         <span style={{ fontWeight: 600 }}>{pos.station}</span>
-                        {pos.ligne && <span className="mono" style={{ color: "#8F99A3" }}> ({LINES[pos.ligne]?.name || pos.ligne})</span>}
+                        {pos.ligne && <span className="mono" style={{ color: "var(--text-muted)" }}> ({LINES[pos.ligne]?.name || pos.ligne})</span>}
                         {pos.at && <> · {fmtDateTime(new Date(pos.at).getTime())}</>}
-                        {pos.par && <span style={{ color: "#8F99A3" }}> · {pos.par}</span>}
+                        {pos.par && <span style={{ color: "var(--text-muted)" }}> · {pos.par}</span>}
                       </div>
                     ))}
                   </div>
@@ -1432,49 +1501,49 @@ export default function Vigera() {
       {/* Modal signalement */}
       {showForm && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 30, padding: 16 }}>
-          <div style={{ background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 24, width: 420, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto" }}>
+          <div style={{ background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, padding: 24, width: 420, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
               <span className="disp" style={{ fontSize: 20, fontWeight: 800, textTransform: "uppercase" }}>{editingId ? "Modifier le signalement" : "Nouveau signalement"}</span>
-              <X size={18} style={{ cursor: "pointer", color: "#8F99A3" }} onClick={() => { setShowForm(false); setEditingId(null); }} />
+              <X size={18} style={{ cursor: "pointer", color: "var(--text-muted)" }} onClick={() => { setShowForm(false); setEditingId(null); }} />
             </div>
 
-            <label style={{ fontSize: 12, color: "#A3ADB6" }}>Ligne</label>
-            <select disabled={profile?.role === "agent_station"} value={form.line} onChange={(e) => setForm({ ...form, line: e.target.value, station: LINES[e.target.value].stations[0] })} style={{ width: "100%", background: profile?.role === "agent_station" ? "#161B21" : "#0A0D10", color: profile?.role === "agent_station" ? "#8F99A3" : "#E8ECEF", border: "1px solid #1E262D", borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 14, colorScheme: "light" }}>
-              {Object.entries(LINES).map(([id, l]) => <option key={id} value={id} style={{ color: "#0A0D10", background: "#FFFFFF" }}>{l.name}</option>)}
+            <label style={{ fontSize: 12, color: "var(--text-subtle)" }}>Ligne</label>
+            <select disabled={profile?.role === "agent_station"} value={form.line} onChange={(e) => setForm({ ...form, line: e.target.value, station: LINES[e.target.value].stations[0] })} style={{ width: "100%", background: profile?.role === "agent_station" ? "var(--surface-disabled)" : "var(--canvas)", color: profile?.role === "agent_station" ? "var(--text-muted)" : "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 14, colorScheme: "dark" }}>
+              {Object.entries(LINES).map(([id, l]) => <option key={id} value={id} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{l.name}</option>)}
             </select>
 
-            <label style={{ fontSize: 12, color: "#A3ADB6" }}>Station</label>
-            <select value={form.station} onChange={(e) => setForm({ ...form, station: e.target.value })} style={{ width: "100%", background: "#0A0D10", color: "#E8ECEF", border: "1px solid #1E262D", borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 14 }}>
-              {LINES[form.line].stations.map((s) => <option key={s} value={s} style={{ color: "#0A0D10", background: "#FFFFFF" }}>{s}</option>)}
+            <label style={{ fontSize: 12, color: "var(--text-subtle)" }}>Station</label>
+            <select value={form.station} onChange={(e) => setForm({ ...form, station: e.target.value })} style={{ width: "100%", background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 14 }}>
+              {LINES[form.line].stations.map((s) => <option key={s} value={s} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{s}</option>)}
             </select>
 
-            <label style={{ fontSize: 12, color: "#A3ADB6" }}>Type</label>
+            <label style={{ fontSize: 12, color: "var(--text-subtle)" }}>Type</label>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4, marginBottom: 14 }}>
               {Object.entries(TYPES).map(([k, v]) => (
-                <button type="button" key={k} onClick={() => setForm({ ...form, type: k })} style={{ padding: "8px 10px", borderRadius: 6, border: form.type === k ? `1px solid ${v.color}` : "1px solid #1E262D", background: form.type === k ? `${v.color}22` : "#0A0D10", color: form.type === k ? v.color : "#A3ADB6", fontSize: 13, cursor: "pointer" }}>
+                <button type="button" key={k} onClick={() => setForm({ ...form, type: k })} style={{ padding: "8px 10px", borderRadius: 6, border: form.type === k ? `1px solid ${v.color}` : "1px solid var(--border-color)", background: form.type === k ? `${v.color}22` : "var(--canvas)", color: form.type === k ? v.color : "var(--text-subtle)", fontSize: 13, cursor: "pointer" }}>
                   {v.label}
                 </button>
               ))}
             </div>
 
-            <label style={{ fontSize: 12, color: "#A3ADB6" }}>Priorité</label>
+            <label style={{ fontSize: 12, color: "var(--text-subtle)" }}>Priorité</label>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 4, marginBottom: 14 }}>
               {Object.entries(PRIORITES).map(([k, v]) => (
-                <button type="button" key={k} onClick={() => setForm({ ...form, priorite: k })} style={{ padding: "8px 10px", borderRadius: 6, border: form.priorite === k ? `1px solid ${v.color}` : "1px solid #1E262D", background: form.priorite === k ? `${v.color}22` : "#0A0D10", color: form.priorite === k ? v.color : "#A3ADB6", fontSize: 13, fontWeight: form.priorite === k ? 700 : 400, cursor: "pointer" }}>
+                <button type="button" key={k} onClick={() => setForm({ ...form, priorite: k })} style={{ padding: "8px 10px", borderRadius: 6, border: form.priorite === k ? `1px solid ${v.color}` : "1px solid var(--border-color)", background: form.priorite === k ? `${v.color}22` : "var(--canvas)", color: form.priorite === k ? v.color : "var(--text-subtle)", fontSize: 13, fontWeight: form.priorite === k ? 700 : 400, cursor: "pointer" }}>
                   {v.label}
                 </button>
               ))}
             </div>
 
-            <label style={{ fontSize: 12, color: "#A3ADB6" }}>Nombre de personnes</label>
-            <input type="number" min={1} value={form.nb} onChange={(e) => setForm({ ...form, nb: e.target.value })} style={{ width: "100%", background: "#0A0D10", color: "#E8ECEF", border: "1px solid #1E262D", borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 14 }} />
+            <label style={{ fontSize: 12, color: "var(--text-subtle)" }}>Nombre de personnes</label>
+            <input type="number" min={1} value={form.nb} onChange={(e) => setForm({ ...form, nb: e.target.value })} style={{ width: "100%", background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 14 }} />
 
-            <label style={{ fontSize: 12, color: "#A3ADB6" }}>Description opérationnelle</label>
-            <textarea value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} placeholder="Vêtements, position précise, comportement observé..." rows={3} style={{ width: "100%", background: "#0A0D10", color: "#E8ECEF", border: "1px solid #1E262D", borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 6, resize: "vertical" }} />
-            <div style={{ fontSize: 11, color: "#8F99A3", marginBottom: 6 }}>Signalé par {profile ? `${profile.equipe} (${profile.nom})` : "…"}</div>
-            {formError && <div style={{ fontSize: 12, color: "#FF5A2E", marginBottom: 8 }}>{formError}</div>}
+            <label style={{ fontSize: 12, color: "var(--text-subtle)" }}>Description opérationnelle</label>
+            <textarea value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} placeholder="Vêtements, position précise, comportement observé..." rows={3} style={{ width: "100%", background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 6, resize: "vertical" }} />
+            <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 6 }}>Signalé par {profile ? `${profile.equipe} (${profile.nom})` : "…"}</div>
+            {formError && <div style={{ fontSize: 12, color: "var(--danger)", marginBottom: 8 }}>{formError}</div>}
 
-            <button type="button" onClick={submitForm} style={{ width: "100%", background: "#FF5A2E", color: "#0A0D10", border: "none", borderRadius: 6, padding: 11, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+            <button className="btn-primary" type="button" onClick={submitForm} style={{ width: "100%", background: "var(--accent)", color: "var(--canvas)", border: "none", borderRadius: 6, padding: 11, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
               {editingId ? "Enregistrer les modifications" : "Envoyer le signalement"}
             </button>
           </div>
@@ -1488,49 +1557,49 @@ export default function Vigera() {
         const StatutIcon = statutInfo.icon;
         return (
           <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 30, padding: 16 }} onClick={() => setSelectedPin(null)}>
-            <div onClick={(e) => e.stopPropagation()} style={{ background: "#12171C", border: "1px solid #1E262D", borderRadius: 10, padding: 20, width: 380, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto" }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, padding: 20, width: 380, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
                 <span className="disp" style={{ fontSize: 18, fontWeight: 800 }}>{pin.station}</span>
-                <X size={18} style={{ cursor: "pointer", color: "#8F99A3" }} onClick={() => setSelectedPin(null)} />
+                <X size={18} style={{ cursor: "pointer", color: "var(--text-muted)" }} onClick={() => setSelectedPin(null)} />
               </div>
-              <div style={{ fontSize: 13, color: "#B4BCC4", marginBottom: 10 }}>{pin.description}</div>
-              <div className="mono" style={{ fontSize: 11, color: "#8F99A3", marginBottom: 14 }}>
+              <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 10 }}>{pin.description}</div>
+              <div className="mono" style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 14 }}>
                 {LINES[pin.ligne].name} · {TYPES[pin.type].short} — {TYPES[pin.type].label} · {pin.nb_personnes} pers. · {equipeLabel(pin)} · {fmtTime(new Date(pin.created_at).getTime())}
               </div>
 
-              <label style={{ fontSize: 12, color: "#A3ADB6", display: "flex", alignItems: "center", gap: 6 }}>
+              <label style={{ fontSize: 12, color: "var(--text-subtle)", display: "flex", alignItems: "center", gap: 6 }}>
                 <div style={{ width: 15, height: 15, borderRadius: "50%", background: statutInfo.color, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <StatutIcon size={9} color="#0A0D10" />
+                  <StatutIcon size={9} color="var(--canvas)" />
                 </div>
                 Statut
               </label>
               {canEditStatut ? (
-                <select value={pin.statut} onChange={(e) => updateStatut(pin, e.target.value)} style={{ width: "100%", background: "#0A0D10", color: statutInfo.color, border: `1px solid ${statutInfo.color}`, borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 10, colorScheme: "light" }}>
-                  {Object.entries(STATUTS).map(([k, v]) => <option key={k} value={k} style={{ color: "#0A0D10", background: "#FFFFFF" }}>{v.label}</option>)}
+                <select value={pin.statut} onChange={(e) => updateStatut(pin, e.target.value)} style={{ width: "100%", background: "var(--canvas)", color: statutInfo.color, border: `1px solid ${statutInfo.color}`, borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 10, colorScheme: "dark" }}>
+                  {Object.entries(STATUTS).map(([k, v]) => <option key={k} value={k} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{v.label}</option>)}
                 </select>
               ) : (
                 <div className="mono" style={{ fontSize: 13, color: statutInfo.color, border: `1px solid ${statutInfo.color}`, borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 10 }}>{statutInfo.label}</div>
               )}
 
               {pin.statut !== "nouveau" && pin.statut_agent && (
-                <div style={{ fontSize: 12, color: "#A3ADB6" }}>
-                  {statutInfo.action} <span style={{ color: "#E8ECEF" }}>{pin.statut_agent.equipe} ({pin.statut_agent.nom})</span>
+                <div style={{ fontSize: 12, color: "var(--text-subtle)" }}>
+                  {statutInfo.action} <span style={{ color: "var(--text-primary)" }}>{pin.statut_agent.equipe} ({pin.statut_agent.nom})</span>
                   {pin.statut_updated_at && <> · {fmtTime(new Date(pin.statut_updated_at).getTime())}</>}
                 </div>
               )}
 
               {pin.historique_statuts?.length > 0 && (
-                <div style={{ marginTop: 12, borderTop: "1px solid #1E262D", paddingTop: 10 }}>
-                  <div style={{ fontSize: 11, color: "#8F99A3", textTransform: "uppercase", marginBottom: 6 }}>Historique complet</div>
+                <div style={{ marginTop: 12, borderTop: "1px solid var(--border-color)", paddingTop: 10 }}>
+                  <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 6 }}>Historique complet</div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                     {pin.historique_statuts.map((h, i) => {
                       const hInfo = STATUTS[h.statut] || {};
                       return (
-                        <div key={i} style={{ fontSize: 12, color: "#B4BCC4", display: "flex", alignItems: "center", gap: 6 }}>
-                          <span style={{ width: 7, height: 7, borderRadius: "50%", background: hInfo.color || "#8F99A3", flexShrink: 0 }} />
-                          <span style={{ fontWeight: 600, color: hInfo.color || "#B4BCC4" }}>{hInfo.label || h.statut}</span>
-                          {h.par && <span style={{ color: "#8F99A3" }}>par {h.par}</span>}
-                          {h.at && <span className="mono" style={{ color: "#8F99A3", fontSize: 11 }}>· {fmtDateTime(new Date(h.at).getTime())}</span>}
+                        <div key={i} style={{ fontSize: 12, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 6 }}>
+                          <span style={{ width: 7, height: 7, borderRadius: "50%", background: hInfo.color || "var(--text-muted)", flexShrink: 0 }} />
+                          <span style={{ fontWeight: 600, color: hInfo.color || "var(--text-secondary)" }}>{hInfo.label || h.statut}</span>
+                          {h.par && <span style={{ color: "var(--text-muted)" }}>par {h.par}</span>}
+                          {h.at && <span className="mono" style={{ color: "var(--text-muted)", fontSize: 11 }}>· {fmtDateTime(new Date(h.at).getTime())}</span>}
                         </div>
                       );
                     })}
@@ -1539,7 +1608,7 @@ export default function Vigera() {
               )}
 
               {profile?.role === "admin" && (
-                <button onClick={() => deleteSignalement(pin.id)} style={{ width: "100%", background: "none", border: "1px solid #DC2626", color: "#DC2626", borderRadius: 6, padding: 9, marginTop: 14, fontSize: 13, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                <button className="btn-danger" onClick={() => deleteSignalement(pin.id)} style={{ width: "100%", background: "none", border: "1px solid var(--danger)", color: "var(--danger)", borderRadius: 6, padding: 9, marginTop: 14, fontSize: 13, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
                   <Trash2 size={14} /> Supprimer ce signalement
                 </button>
               )}
