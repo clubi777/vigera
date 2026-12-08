@@ -116,8 +116,7 @@
   .network-home-custom-dates label { flex: 1 1 140px; }
   .network-home-custom-dates input { min-width: 0; flex: 1; }
   .network-home-layout { display: flex; flex-direction: column; gap: 10px; }
-  .network-home-map-panel { position: static; order: -1; width: 100%; box-sizing: border-box; padding: 9px; }
-  .network-home-map-panel .network-map-test { padding: 7px; }
+  .network-home-map-panel { display: none; }
   .network-home-feed { order: 0; width: 100%; }
   .network-home-report { padding: 10px; }
   .network-home-report-main { grid-template-columns: minmax(0, 1fr); gap: 5px; }
