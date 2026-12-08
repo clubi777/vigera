@@ -1168,8 +1168,15 @@ export default function Vigera() {
           ) : (
             <div className="line-selector" style={{ display: "flex", gap: 4, padding: "14px 20px 0", flexWrap: "wrap" }}>
               {Object.entries(LINES).map(([id, l]) => (
-                <button key={id} onClick={() => setActiveLine(id)} className="mono line-selector-button" style={{
-                  width: 28, height: 28, borderRadius: "50%", border: activeLine === id ? "2px solid var(--accent)" : "2px solid transparent",
+                <button key={id} onClick={() => {
+                  if (id === "1" || id === "2") {
+                    setSelectedMapLineId(id);
+                    setSelectedNetworkStation(null);
+                  } else {
+                    setActiveLine(id);
+                  }
+                }} aria-pressed={id === "1" || id === "2" ? selectedMapLineId === id : activeLine === id} className="mono line-selector-button" style={{
+                  width: 28, height: 28, borderRadius: "50%", border: (id === "1" || id === "2" ? selectedMapLineId === id : activeLine === id) ? "2px solid var(--accent)" : "2px solid transparent",
                   background: l.color, color: l.dark ? "#fff" : "var(--canvas)", fontWeight: 700, fontSize: 12, cursor: "pointer",
                 }}>{id}</button>
               ))}
@@ -1208,20 +1215,6 @@ export default function Vigera() {
               ))}
             </div>
           </section>
-
-          <div className="detailed-map-line-picker" role="group" aria-label={profile?.role === "agent_station" ? `Carte de la ligne ${profile.ligne_affectee}` : "Choisir la carte de ligne à afficher"} style={{ display: "flex", alignItems: "center", gap: 7, padding: "12px 20px 0", color: "var(--text-muted)", fontSize: 11 }}>
-            <span>Carte affichée :</span>
-            {(profile?.role === "agent_station" ? [selectedMapLineId] : ["1", "2"]).map((id) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={selectedMapLineId === id}
-                onClick={() => { setSelectedMapLineId(id); setSelectedNetworkStation(null); }}
-                className="mono"
-                style={{ width: 28, height: 28, borderRadius: "50%", background: LINES[id].color, color: LINES[id].dark ? "#fff" : "var(--canvas)", border: selectedMapLineId === id ? "2px solid var(--accent)" : "2px solid transparent", fontWeight: 700, cursor: "pointer" }}
-              >{id}</button>
-            ))}
-          </div>
 
           <NetworkMap
             key={networkMapLineId}
