@@ -1136,7 +1136,7 @@ export default function Vigera() {
       {/* Tabs */}
       <div className="app-tabs" style={{ display: "flex", gap: 4, padding: "12px 20px 0", borderBottom: "1px solid var(--border-color)" }}>
         {[
-          ...(networkHomeEnabled ? [["reseau", "Vue réseau"]] : []),
+          ...(networkHomeEnabled ? [["reseau", "Signalements du réseau"]] : []),
           ["carte", "Vue par ligne"],
           ...(profile?.role === "agent_station" ? [] : [["stats", "Statistiques"]]),
         ].map(([key, label]) => (

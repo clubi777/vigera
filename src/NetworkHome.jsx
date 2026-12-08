@@ -121,7 +121,7 @@ export default function NetworkHome({
       <header className="network-home-header">
         <div>
           <div className="network-home-eyebrow">Recherche opérationnelle</div>
-          <h1 id="network-home-title">Vue réseau</h1>
+          <h1 id="network-home-title">Signalements du réseau</h1>
           <p>Retrouvez un signalement par station, ligne, catégorie ou description.</p>
         </div>
       </header>
