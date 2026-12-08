@@ -153,6 +153,9 @@
 
 .network-map-stop-row-hit {
   fill: transparent;
+  stroke: transparent;
+  stroke-width: 1.5;
+  rx: 6;
   pointer-events: all;
 }
 
@@ -257,7 +260,13 @@
   }
   .network-map-svg { width: 100%; min-width: 0; height: auto; }
   .network-map-station-label { font-size: 15px; }
-  .network-map-stop-count { font-size: 12px; }
+  .network-map-stop-count { font-size: 14px; pointer-events: all; cursor: pointer; }
+  .network-map-route-shadow { stroke-width: 9; }
+  .network-map-route { stroke-width: 3.5; }
+  .network-map-test.is-mobile-layout .network-map-stop.is-selected .network-map-stop-marker { r: 13px; }
+  .network-map-test.is-mobile-layout .network-map-stop:hover .network-map-stop-hit,
+  .network-map-test.is-mobile-layout .network-map-stop:focus-visible .network-map-stop-hit { stroke: transparent; }
+  .network-map-test.is-mobile-layout .network-map-stop:focus-visible .network-map-stop-row-hit { stroke: var(--text-primary); }
   .network-map-selection { align-items: flex-start; flex-wrap: wrap; }
   .network-map-station-order { margin-left: 0; }
 }

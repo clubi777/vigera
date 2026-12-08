@@ -28,8 +28,10 @@ function wrapStationName(name, maxLength) {
   return lines;
 }
 
-export default function NetworkMap({ stationCounts = {}, onStationSelect }) {
-  const [selectedStationId, setSelectedStationId] = useState(null);
+export default function NetworkMap({ stationCounts = {}, onStationSelect, selectedStationId: selectedStationIdProp }) {
+  const [internalSelectedStationId, setInternalSelectedStationId] = useState(null);
+  const isSelectionControlled = selectedStationIdProp !== undefined;
+  const selectedStationId = isSelectionControlled ? selectedStationIdProp : internalSelectedStationId;
   const [isMobileLayout, setIsMobileLayout] = useState(() =>
     typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches,
   );
@@ -58,7 +60,7 @@ export default function NetworkMap({ stationCounts = {}, onStationSelect }) {
 
   function selectStation(station) {
     const nextStation = station?.id === selectedStationId ? null : station;
-    setSelectedStationId(nextStation?.id ?? null);
+    if (!isSelectionControlled) setInternalSelectedStationId(nextStation?.id ?? null);
     onStationSelect?.(nextStation);
   }
 
@@ -140,9 +142,9 @@ export default function NetworkMap({ stationCounts = {}, onStationSelect }) {
                   <rect
                     className="network-map-stop-row-hit"
                     x="20"
-                    y={station.y - 28}
+                    y={station.y - 34}
                     width={MOBILE_WIDTH - 40}
-                    height="56"
+                    height="68"
                   />
                 )}
                 <line
@@ -162,9 +164,17 @@ export default function NetworkMap({ stationCounts = {}, onStationSelect }) {
                     <tspan key={`${station.id}-${lineIndex}`} x={labelX} dy={lineIndex === 0 ? 0 : isMobileLayout ? 13 : 13}>{line}</tspan>
                   ))}
                 </text>
-                <circle className="network-map-stop-hit" cx={station.x} cy={station.y} r={isMobileLayout ? 24 : 22} />
-                <circle className="network-map-stop-marker" cx={station.x} cy={station.y} r={isMobileLayout ? 18 : 15} />
-                <text className="network-map-stop-count" x={station.x} y={station.y + 3.5} textAnchor="middle">{count}</text>
+                <circle className="network-map-stop-hit" cx={station.x} cy={station.y} r={isMobileLayout ? 34 : 22} />
+                <circle className="network-map-stop-marker" cx={station.x} cy={station.y} r={isMobileLayout ? 13 : 15} />
+                <text
+                  className="network-map-stop-count"
+                  x={station.x}
+                  y={station.y + 3.5}
+                  textAnchor="middle"
+                  onClick={isMobileLayout ? (event) => { event.stopPropagation(); selectStation(station); } : undefined}
+                >
+                  {count}
+                </text>
               </g>
             );
           })}

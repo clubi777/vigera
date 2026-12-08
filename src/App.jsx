@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { AlertTriangle, AlertCircle, Ticket, Users, Clock, MapPin, X, ChevronRight, Activity, LogIn, ShieldCheck, Swords, MoreHorizontal, FileDown, Copy, WifiOff, Trash2, Phone, Search, Navigation, Pencil, CameraOff, ShieldAlert } from "lucide-react";
 import { supabase } from "./supabaseClient";
 import AdminPanel from "./AdminPanel";
@@ -181,6 +181,8 @@ export default function Vigera() {
 
   const [activeLine, setActiveLine] = useState("1");
   const [selectedNetworkStation, setSelectedNetworkStation] = useState(null);
+  const [targetedFeedId, setTargetedFeedId] = useState(null);
+  const feedCardRefs = useRef(new Map());
   const todayStr = () => new Date().toLocaleDateString("en-CA"); // format YYYY-MM-DD en heure locale
   const [searchStart, setSearchStart] = useState(todayStr());
   const [searchEnd, setSearchEnd] = useState(todayStr());
@@ -510,6 +512,33 @@ export default function Vigera() {
     ? statusFilteredFeed.filter((s) => s.ligne === "1" && s.station === selectedNetworkStation.name)
     : statusFilteredFeed,
   [statusFilteredFeed, selectedNetworkStation]);
+
+  useEffect(() => {
+    if (!selectedNetworkStation || filFeed.length === 0) {
+      setTargetedFeedId(null);
+      return undefined;
+    }
+
+    const newestReport = filFeed.reduce((newest, report) => (
+      new Date(report.created_at).getTime() > new Date(newest.created_at).getTime() ? report : newest
+    ), filFeed[0]);
+    setTargetedFeedId(newestReport.id);
+
+    const frameId = window.requestAnimationFrame(() => {
+      const card = feedCardRefs.current.get(newestReport.id);
+      if (!card) return;
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      card.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+    });
+    const highlightTimeout = window.setTimeout(() => {
+      setTargetedFeedId((currentId) => currentId === newestReport.id ? null : currentId);
+    }, 3200);
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      window.clearTimeout(highlightTimeout);
+    };
+  }, [selectedNetworkStation, filFeed]);
 
   // ---- Statistiques : scope piloté par le filtre (par défaut : aujourd'hui 00h–24h) ----
   const searchResults = useMemo(() => {
@@ -1093,7 +1122,11 @@ export default function Vigera() {
             </div>
           </section>
 
-          <NetworkMap stationCounts={line1StationCounts} onStationSelect={setSelectedNetworkStation} />
+          <NetworkMap
+            stationCounts={line1StationCounts}
+            selectedStationId={selectedNetworkStation?.id ?? null}
+            onStationSelect={setSelectedNetworkStation}
+          />
 
           <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: 20 }}>
             <section style={{ background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, padding: "18px 20px" }}>
@@ -1169,9 +1202,18 @@ export default function Vigera() {
                 const StatutIcon = statutInfo.icon;
                 const priosInfo = PRIORITES[s.priorite || "normale"];
                 return (
-                  <div key={s.id} style={{ background: "var(--surface-card)", border: "1px solid var(--border-color)", borderLeft: `4px solid ${priosInfo.rank === 2 ? priosInfo.color : statutInfo.color}`, borderRadius: 8, padding: 12 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 8 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <div
+                    key={s.id}
+                    ref={(element) => {
+                      if (element) feedCardRefs.current.set(s.id, element);
+                      else feedCardRefs.current.delete(s.id);
+                    }}
+                    data-report-id={s.id}
+                    className={`report-feed-card${targetedFeedId === s.id ? " is-targeted" : ""}`}
+                    style={{ "--report-accent": priosInfo.rank === 2 ? priosInfo.color : statutInfo.color }}
+                  >
+                    <div className="report-card-heading">
+                      <div className="report-card-heading-main">
                         <span className="mono" style={{ fontSize: 10, background: LINES[s.ligne].color, color: LINES[s.ligne].dark ? "#fff" : "var(--canvas)", borderRadius: 4, padding: "1px 5px" }}>{s.ligne}</span>
                         <Icon size={15} color={typeInfo.color} />
                         <span title={typeInfo.label} className="mono" style={{ fontSize: 9, fontWeight: 700, background: typeInfo.color, color: "var(--canvas)", borderRadius: 4, padding: "2px 6px" }}>{typeInfo.short}</span>
@@ -1180,23 +1222,22 @@ export default function Vigera() {
                         )}
                         <span style={{ fontWeight: 600, fontSize: 14 }}>{s.station}</span>
                       </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <div className="report-card-recency">
                         <div title={statutInfo.label} style={{ width: 16, height: 16, borderRadius: "50%", background: statutInfo.color, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                           <StatutIcon size={9} color="var(--canvas)" />
                         </div>
+                        <span className="report-card-status-label">{statutInfo.label}</span>
                         <span className="mono" style={{ fontSize: 10, color: fresh.color }}>{fresh.label}</span>
                       </div>
                     </div>
-                    <div style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 6, lineHeight: 1.4 }}>{s.description}</div>
-                    <div style={{ marginTop: 10 }}>
-                      <a href={`tel:${PC_PHONE}`} style={{ display: "flex", background: "var(--danger-soft)", border: "1px solid var(--danger)", color: "var(--danger)", borderRadius: 6, padding: "7px 0", fontSize: 12, fontWeight: 700, cursor: "pointer", alignItems: "center", justifyContent: "center", gap: 5, textDecoration: "none" }}>
-                        <Phone size={13} /> Appeler PC
-                      </a>
-                    </div>
-                    <div className="report-card-footer" style={{ display: "flex", flexWrap: "wrap", rowGap: 8, justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
+                    <div className="report-card-description">{s.description}</div>
+                    <div className="report-card-footer">
                       <span className="report-card-meta mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
                         <Users size={11} style={{ verticalAlign: -2, marginRight: 3 }} />{s.nb_personnes} · {equipeLabel(s)} · {fmtTime(tsMs)}
                       </span>
+                      <a className="report-card-call" href={`tel:${PC_PHONE}`} aria-label={`Appeler le poste de commandement au ${PC_PHONE}`}>
+                        <Phone size={13} /> Appeler PC
+                      </a>
                       <div className="report-card-actions">
                         <div className="report-card-action-buttons">
                           {canEditSignalement(s) && (
@@ -1281,11 +1322,12 @@ export default function Vigera() {
                 );
               })}
               {filFeed.length === 0 && (
-                <div className="live-feed-empty">
-                  Aucun signalement ne correspond à cette catégorie et aux filtres actuels.
+                <div className="live-feed-empty" role="status">
+                  {selectedNetworkStation
+                    ? `Aucun signalement à ${selectedNetworkStation.name} ne correspond aux filtres actifs. Désélectionnez la station ou ajustez les filtres.`
+                    : "Aucun signalement ne correspond aux filtres actifs."}
                 </div>
               )}
-              {filFeed.length === 0 && <div style={{ fontSize: 13, color: "var(--text-muted)" }}>Aucun signalement ne correspond.</div>}
             </div>
           </div>
         </>
