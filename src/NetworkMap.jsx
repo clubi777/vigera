@@ -35,6 +35,7 @@ export default function NetworkMap({
   stationCounts = {},
   onStationSelect,
   selectedStationId: selectedStationIdProp,
+  compact = false,
 }) {
   const [internalSelectedStationId, setInternalSelectedStationId] = useState(null);
   const isSelectionControlled = selectedStationIdProp !== undefined;
@@ -82,14 +83,15 @@ export default function NetworkMap({
 
   return (
     <section
-      className={`network-map-test${isMobileLayout ? " is-mobile-layout" : " is-desktop-layout"}`}
-      aria-labelledby="network-map-test-title"
+      className={`network-map-test${isMobileLayout ? " is-mobile-layout" : " is-desktop-layout"}${compact ? " is-compact" : ""}`}
+      aria-labelledby={compact ? undefined : "network-map-test-title"}
+      aria-label={compact ? `${resolvedLineName} : carte interactive des stations` : undefined}
       style={{
         "--network-line-color": lineColor,
         "--network-line-shadow": lineId === "1" ? "rgba(255, 206, 0, .11)" : "rgba(0, 100, 176, .2)",
       }}
     >
-      <div className="network-map-test-header">
+      {!compact && <div className="network-map-test-header">
         <div>
           <div className="network-map-eyebrow">Carte opérationnelle · {resolvedLineName}</div>
           <h2 id="network-map-test-title" className="disp network-map-title">De {stationRecords[0]?.name} à {stationRecords[stationRecords.length - 1]?.name}</h2>
@@ -99,7 +101,7 @@ export default function NetworkMap({
           <span><i className="network-map-legend-line" aria-hidden="true" /> {resolvedLineName}</span>
           <span><i className="network-map-legend-count" aria-hidden="true" /> Signalement(s)</span>
         </div>
-      </div>
+      </div>}
 
       <div
         className="network-map-scroll"
@@ -197,7 +199,7 @@ export default function NetworkMap({
         </svg>
       </div>
 
-      <div className="network-map-selection" aria-live="polite">
+      {!compact && <div className="network-map-selection" aria-live="polite">
         <span className="network-map-selection-dot" aria-hidden="true" />
         {selectedStation ? (
           <>
@@ -210,7 +212,7 @@ export default function NetworkMap({
         ) : (
           <span>Tout le fil est affiché · {stationRecords.length} stations</span>
         )}
-      </div>
+      </div>}
     </section>
   );
 }

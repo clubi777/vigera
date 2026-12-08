@@ -10,6 +10,32 @@
   border-radius: 12px;
 }
 
+.network-map-test.is-compact {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+}
+
+.network-map-test.is-compact .network-map-scroll {
+  max-height: 310px;
+}
+
+.network-map-test.is-compact.is-mobile-layout .network-map-scroll {
+  height: min(27vh, 220px);
+  min-height: 170px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+.network-map-test.is-compact.is-desktop-layout .network-map-scroll {
+  max-height: 285px;
+}
+
 .network-map-test-header {
   display: flex;
   justify-content: space-between;

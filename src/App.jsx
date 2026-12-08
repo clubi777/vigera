@@ -1,8 +1,10 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { AlertTriangle, AlertCircle, Ticket, Users, Clock, MapPin, X, ChevronRight, Activity, LogIn, ShieldCheck, Swords, MoreHorizontal, FileDown, Copy, WifiOff, Trash2, Phone, Search, Navigation, Pencil, CameraOff, ShieldAlert } from "lucide-react";
+import { AlertTriangle, AlertCircle, Ticket, Users, Clock, MapPin, X, ChevronRight, Activity, LogIn, ShieldCheck, Swords, MoreHorizontal, FileDown, WifiOff, Trash2, Search, Navigation, CameraOff, ShieldAlert } from "lucide-react";
 import { supabase } from "./supabaseClient";
 import AdminPanel from "./AdminPanel";
 import NetworkMap from "./NetworkMap";
+import NetworkHome from "./NetworkHome";
+import SignalementControls from "./SignalementControls";
 import line1Stations from "./data/line1Stations";
 import line2Stations from "./data/line2Stations";
 import { createOfflineQueueDiagnostic, OFFLINE_QUEUE_KEY } from "./offlineQueueDiagnostic";
@@ -185,8 +187,9 @@ export default function Vigera() {
   const [dataError, setDataError] = useState("");
 
   const [activeLine, setActiveLine] = useState("1");
+  const [selectedMapLineId, setSelectedMapLineId] = useState("1");
   const [selectedNetworkStation, setSelectedNetworkStation] = useState(null);
-  const networkMapLineId = activeLine === "2" ? "2" : "1";
+  const networkMapLineId = selectedMapLineId;
   const networkMapStations = networkMapLineId === "2" ? line2Stations : line1Stations;
   const networkMapLine = LINES[networkMapLineId];
   const [targetedFeedId, setTargetedFeedId] = useState(null);
@@ -342,6 +345,10 @@ export default function Vigera() {
     if (profile?.role === "agent_station" && tab === "stats") setTab("carte");
   }, [profile, tab]);
 
+  useEffect(() => {
+    if (profile?.role === "agent_gpsr_civil" || profile?.role === "operateur_video") setTab("reseau");
+  }, [profile]);
+
   // ---- Auth : écoute la session Supabase ----
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -361,6 +368,7 @@ export default function Vigera() {
       setProfile(data || null);
       if (data?.role === "agent_station" && data.ligne_affectee) {
         setActiveLine(data.ligne_affectee);
+        setSelectedMapLineId(data.ligne_affectee === "2" ? "2" : "1");
       }
     });
   }, [session]);
@@ -999,6 +1007,56 @@ export default function Vigera() {
   }
 
 
+  const networkHomeEnabled = ["agent_gpsr_civil", "operateur_video", "admin"].includes(profile?.role);
+  const homeLines = Object.entries(LINES).map(([id, line]) => ({ id, name: line.name, color: line.color, dark: line.dark }));
+  const homeMapLines = ["1", "2"].map((id) => ({
+    id,
+    name: LINES[id].name,
+    color: LINES[id].color,
+    stations: id === "1" ? line1Stations : line2Stations,
+  }));
+
+  function renderSignalementControls(report, onCloseDetails) {
+    return (
+      <SignalementControls
+        key={report.id}
+        report={report}
+        lines={LINES}
+        statuses={STATUTS}
+        pcPhone={PC_PHONE}
+        role={profile?.role}
+        canEditReport={canEditSignalement(report)}
+        canEditStatus={canEditStatut}
+        editSignalement={editSignalement}
+        duplicateSignalement={duplicateSignalement}
+        deleteSignalement={deleteSignalement}
+        updateStatut={updateStatut}
+        trackingId={trackingId}
+        setTrackingId={setTrackingId}
+        trackLine={trackLigne}
+        setTrackLine={setTrackLigne}
+        trackStation={trackStation}
+        setTrackStation={setTrackStation}
+        updatePosition={updatePosition}
+        expandedTrajectoryId={expandedTrajId}
+        setExpandedTrajectoryId={setExpandedTrajId}
+        formatTime={fmtTime}
+        formatDateTime={fmtDateTime}
+        freshnessInfo={freshness(new Date(report.created_at).getTime())}
+        teamLabel={equipeLabel}
+        onCloseDetails={onCloseDetails}
+      />
+    );
+  }
+
+  function openDetailedLineView(lineId, station) {
+    setSelectedMapLineId(lineId);
+    const records = lineId === "2" ? line2Stations : line1Stations;
+    const matchedStation = station ? records.find((item) => item.id === station.id) : null;
+    setSelectedNetworkStation(matchedStation ? { ...matchedStation, lineId } : null);
+    setTab("carte");
+  }
+
   return (
     <div className="app-shell" style={{ fontFamily: "'Inter', sans-serif", background: "var(--canvas)", minHeight: "100vh", color: "var(--text-primary)", overflowX: "hidden" }}>
       <style>{FONT_IMPORT}{`
@@ -1064,7 +1122,11 @@ export default function Vigera() {
 
       {/* Tabs */}
       <div className="app-tabs" style={{ display: "flex", gap: 4, padding: "12px 20px 0", borderBottom: "1px solid var(--border-color)" }}>
-        {[["carte", "Carte live"], ...(profile?.role === "agent_station" ? [] : [["stats", "Statistiques"]])].map(([key, label]) => (
+        {[
+          ...(networkHomeEnabled ? [["reseau", "Vue réseau"]] : []),
+          ["carte", "Vue par ligne"],
+          ...(profile?.role === "agent_station" ? [] : [["stats", "Statistiques"]]),
+        ].map(([key, label]) => (
           <button key={key} onClick={() => setTab(key)} className="disp" style={{ background: "none", border: "none", color: tab === key ? "var(--accent)" : "var(--text-muted)", fontSize: 17, fontWeight: 700, textTransform: "uppercase", padding: "6px 14px 12px", cursor: "pointer", borderBottom: tab === key ? "2px solid var(--accent)" : "2px solid transparent" }}>
             {label}
           </button>
@@ -1082,6 +1144,16 @@ export default function Vigera() {
         />
       ) : dataLoading ? (
         <div style={{ padding: 40, textAlign: "center", color: "var(--text-muted)" }}>Chargement des signalements…</div>
+      ) : tab === "reseau" && networkHomeEnabled ? (
+        <NetworkHome
+          reports={signalements}
+          lines={homeLines}
+          mapLines={homeMapLines}
+          types={TYPES}
+          statuses={STATUTS}
+          onOpenLineView={openDetailedLineView}
+          renderReportControls={renderSignalementControls}
+        />
       ) : tab === "carte" ? (
         <>
           {/* Line selector — verrouillé sur sa ligne pour un agent de station */}
@@ -1136,6 +1208,20 @@ export default function Vigera() {
               ))}
             </div>
           </section>
+
+          <div className="detailed-map-line-picker" role="group" aria-label={profile?.role === "agent_station" ? `Carte de la ligne ${profile.ligne_affectee}` : "Choisir la carte de ligne à afficher"} style={{ display: "flex", alignItems: "center", gap: 7, padding: "12px 20px 0", color: "var(--text-muted)", fontSize: 11 }}>
+            <span>Carte affichée :</span>
+            {(profile?.role === "agent_station" ? [selectedMapLineId] : ["1", "2"]).map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={selectedMapLineId === id}
+                onClick={() => { setSelectedMapLineId(id); setSelectedNetworkStation(null); }}
+                className="mono"
+                style={{ width: 28, height: 28, borderRadius: "50%", background: LINES[id].color, color: LINES[id].dark ? "#fff" : "var(--canvas)", border: selectedMapLineId === id ? "2px solid var(--accent)" : "2px solid transparent", fontWeight: 700, cursor: "pointer" }}
+              >{id}</button>
+            ))}
+          </div>
 
           <NetworkMap
             key={networkMapLineId}
@@ -1251,93 +1337,7 @@ export default function Vigera() {
                       </div>
                     </div>
                     <div className="report-card-description">{s.description}</div>
-                    <div className="report-card-footer">
-                      <span className="report-card-meta mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                        <Users size={11} style={{ verticalAlign: -2, marginRight: 3 }} />{s.nb_personnes} · {equipeLabel(s)} · {fmtTime(tsMs)}
-                      </span>
-                      <a className="report-card-call" href={`tel:${PC_PHONE}`} aria-label={`Appeler le poste de commandement au ${PC_PHONE}`}>
-                        <Phone size={13} /> Appeler PC
-                      </a>
-                      <div className="report-card-actions">
-                        <div className="report-card-action-buttons">
-                          {canEditSignalement(s) && (
-                            <button className="report-card-action" onClick={() => editSignalement(s)} title="Modifier ce signalement" style={{ background: "none", border: "1px solid var(--border-color)", color: "var(--text-subtle)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
-                              <Pencil size={11} /> Modifier
-                            </button>
-                          )}
-                          <button className="report-card-action" onClick={() => duplicateSignalement(s)} title="Dupliquer ce signalement — pré-remplit un nouveau signalement avec les mêmes infos" style={{ background: "none", border: "1px solid var(--border-color)", color: "var(--text-subtle)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
-                            <Copy size={11} /> Dupliquer
-                          </button>
-                          {profile?.role === "admin" && (
-                            <button className="btn-danger report-card-action" onClick={() => deleteSignalement(s.id)} title="Supprimer définitivement ce signalement (admin)" style={{ background: "none", border: "1px solid var(--danger)", color: "var(--danger)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
-                              <Trash2 size={11} />
-                            </button>
-                          )}
-                          {profile?.role === "operateur_video" && (
-                            <button className="report-card-action" onClick={() => { const open = trackingId === s.id; setTrackingId(open ? null : s.id); setTrackLigne(s.derniere_position_ligne || s.ligne); setTrackStation(s.derniere_position_station || s.station); }} title="Mettre à jour la position suivie de cet individu" style={{ background: trackingId === s.id ? "var(--accent-soft)" : "none", border: "1px solid var(--accent)", color: "var(--accent)", borderRadius: 4, padding: "3px 7px", fontSize: 10, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
-                              <Navigation size={11} /> Suivre
-                            </button>
-                          )}
-                        </div>
-                        <div className="report-card-status-row">
-                          {canEditStatut ? (
-                            <select className="report-card-status" value={s.statut} onChange={(e) => updateStatut(s, e.target.value)} style={{ background: "var(--canvas)", color: statutInfo.color, border: `1px solid ${statutInfo.color}`, borderRadius: 4, fontSize: 11, padding: "3px 6px", colorScheme: "dark" }}>
-                              {Object.entries(STATUTS).map(([k, v]) => <option key={k} value={k} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{v.label}</option>)}
-                            </select>
-                          ) : (
-                            <span className="report-card-status-readonly mono" style={{ color: statutInfo.color, borderColor: statutInfo.color }}>{statutInfo.label}</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    {trackingId === s.id && (
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8, alignItems: "center" }}>
-                        <select
-                          value={trackLigne}
-                          onChange={(e) => { const newLigne = e.target.value; setTrackLigne(newLigne); setTrackStation(LINES[newLigne].stations[0]); }}
-                          style={{ background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--accent)", borderRadius: 4, padding: "5px 6px", fontSize: 12, colorScheme: "dark" }}
-                        >
-                          {Object.entries(LINES).map(([id, l]) => <option key={id} value={id} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{l.name}</option>)}
-                        </select>
-                        <select value={trackStation} onChange={(e) => setTrackStation(e.target.value)} style={{ flex: 1, minWidth: 140, background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--accent)", borderRadius: 4, padding: "5px 6px", fontSize: 12, colorScheme: "dark" }}>
-                          {LINES[trackLigne].stations.map((st) => <option key={st} value={st} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{st}</option>)}
-                        </select>
-                        <button className="btn-primary" onClick={() => updatePosition(s)} style={{ background: "var(--accent)", color: "var(--canvas)", border: "none", borderRadius: 4, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>OK</button>
-                      </div>
-                    )}
-                    {s.derniere_position_station && (
-                      <div style={{ fontSize: 11, color: "var(--accent)", marginTop: 6 }}>
-                        <Navigation size={10} style={{ verticalAlign: -1, marginRight: 3 }} />
-                        Dernière position suivie : <span style={{ fontWeight: 600 }}>{s.derniere_position_station}</span>
-                        {s.derniere_position_at && <> · {fmtTime(new Date(s.derniere_position_at).getTime())}</>}
-                        {s.trajectoire?.length > 1 && (
-                          <span
-                            className="mono"
-                            onClick={() => setExpandedTrajId(expandedTrajId === s.id ? null : s.id)}
-                            style={{ color: "var(--text-muted)", cursor: "pointer", textDecoration: "underline", marginLeft: 4 }}
-                          >
-                            · {s.trajectoire.length} positions enregistrées {expandedTrajId === s.id ? "▲" : "▼"}
-                          </span>
-                        )}
-                        {expandedTrajId === s.id && s.trajectoire?.length > 0 && (
-                          <div style={{ marginTop: 6, paddingLeft: 14, borderLeft: "2px solid var(--accent)55", display: "flex", flexDirection: "column", gap: 4 }}>
-                            {[...s.trajectoire].reverse().map((pos, i) => (
-                              <div key={i} style={{ color: "var(--text-secondary)" }}>
-                                <span style={{ fontWeight: 600 }}>{pos.station}</span>
-                                {pos.at && <> · {fmtDateTime(new Date(pos.at).getTime())}</>}
-                                {pos.par && <span style={{ color: "var(--text-muted)" }}> · {pos.par}</span>}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {s.statut !== "nouveau" && s.statut_agent && (
-                      <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 6 }}>
-                        {statutInfo.action} <span style={{ color: "var(--text-secondary)" }}>{canEditStatut ? `${s.statut_agent.equipe} (${s.statut_agent.nom})` : s.statut_agent.equipe}</span>
-                        {s.statut_updated_at && <> · {fmtTime(new Date(s.statut_updated_at).getTime())}</>}
-                      </div>
-                    )}
+                    {renderSignalementControls(s)}
                   </div>
                 );
               })}
