@@ -180,6 +180,7 @@ export default function Vigera() {
   const [dataError, setDataError] = useState("");
 
   const [activeLine, setActiveLine] = useState("1");
+  const [selectedNetworkStation, setSelectedNetworkStation] = useState(null);
   const todayStr = () => new Date().toLocaleDateString("en-CA"); // format YYYY-MM-DD en heure locale
   const [searchStart, setSearchStart] = useState(todayStr());
   const [searchEnd, setSearchEnd] = useState(todayStr());
@@ -490,7 +491,7 @@ export default function Vigera() {
     return counts;
   }, [filBaseFeed]);
 
-  const filFeed = useMemo(() => {
+  const statusFilteredFeed = useMemo(() => {
     if (filStatusFilter === "actifs") return filBaseFeed.filter((s) => s.statut === "nouveau" || s.statut === "pris_en_charge");
     if (filStatusFilter === "nouveau" || filStatusFilter === "pris_en_charge" || filStatusFilter === "interpellation") {
       return filBaseFeed.filter((s) => s.statut === filStatusFilter);
@@ -498,20 +499,17 @@ export default function Vigera() {
     return filBaseFeed;
   }, [filBaseFeed, filStatusFilter]);
 
-  const lineSignalements = useMemo(() => last24h.filter((s) => s.ligne === activeLine), [last24h, activeLine]);
-
-  const liveStationCounts = useMemo(() => {
-    const counts = {};
-    last24h.forEach((s) => {
-      const key = `${s.ligne}__${s.station}`;
-      counts[key] = (counts[key] || 0) + 1;
-    });
-    return counts;
-  }, [last24h]);
-
   const line1StationCounts = useMemo(() => Object.fromEntries(
-    line1Stations.map((station) => [station.id, liveStationCounts[`1__${station.name}`] || 0]),
-  ), [liveStationCounts]);
+    line1Stations.map((station) => [
+      station.id,
+      statusFilteredFeed.filter((s) => s.ligne === "1" && s.station === station.name).length,
+    ]),
+  ), [statusFilteredFeed]);
+
+  const filFeed = useMemo(() => selectedNetworkStation
+    ? statusFilteredFeed.filter((s) => s.ligne === "1" && s.station === selectedNetworkStation.name)
+    : statusFilteredFeed,
+  [statusFilteredFeed, selectedNetworkStation]);
 
   // ---- Statistiques : scope piloté par le filtre (par défaut : aujourd'hui 00h–24h) ----
   const searchResults = useMemo(() => {
@@ -956,7 +954,6 @@ export default function Vigera() {
     );
   }
 
-  const line = LINES[activeLine];
 
   return (
     <div className="app-shell" style={{ fontFamily: "'Inter', sans-serif", background: "var(--canvas)", minHeight: "100vh", color: "var(--text-primary)", overflowX: "hidden" }}>
@@ -1096,98 +1093,54 @@ export default function Vigera() {
             </div>
           </section>
 
-          <NetworkMap stationCounts={line1StationCounts} />
+          <NetworkMap stationCounts={line1StationCounts} onStationSelect={setSelectedNetworkStation} />
 
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 20, padding: 20 }}>
-            {/* Plan vertical de la ligne */}
-            <div style={{ flex: "1 1 560px", background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, padding: "28px 24px 24px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: 20 }}>
+            <section style={{ background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, padding: "18px 20px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 8 }}>
-                <div className="disp" style={{ fontSize: 15, fontWeight: 800, color: line.color, textTransform: "uppercase", display: "flex", alignItems: "center", gap: 6 }}>
-                  <MapPin size={14} /> {line.name} — {line.stations[0]} ↔ {line.stations[line.stations.length - 1]}
+                <div className="disp" style={{ fontSize: 14, fontWeight: 800, color: "var(--text-muted)", textTransform: "uppercase", display: "flex", alignItems: "center", gap: 6 }}>
+                  <MapPin size={14} /> Légende des signalements
                 </div>
                 <button className="legend-toggle-btn" onClick={() => setShowLegend((v) => !v)} style={{ background: "var(--accent-soft)", border: "1.5px solid var(--accent)", color: "var(--accent)", borderRadius: 8, padding: "9px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer", alignItems: "center", gap: 6 }}>
                   {showLegend ? <X size={14} /> : <ChevronRight size={14} style={{ transform: "rotate(90deg)" }} />} Légende
                 </button>
               </div>
 
-              <div className={`legend-body${showLegend ? "" : " collapsed"}`} style={{ background: "var(--canvas)", border: "1px solid var(--border-color)", borderRadius: 8, padding: "12px 14px", marginBottom: 20 }}>
+              <div className={`legend-body${showLegend ? "" : " collapsed"}`} style={{ background: "var(--canvas)", border: "1px solid var(--border-color)", borderRadius: 8, padding: "12px 14px" }}>
                 <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-                    {Object.entries(TYPES).map(([k, v]) => (
-                      <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-subtle)" }}>
-                        <div style={{ width: 10, height: 10, borderRadius: "50%", background: v.color }} /> {v.short} — {v.label}
-                      </div>
-                    ))}
-                  </div>
-                  <div style={{ display: "flex", gap: 16, marginTop: 10, flexWrap: "wrap" }}>
-                    {Object.entries(STATUTS).map(([k, v]) => {
-                      const Icon = v.icon;
-                      return (
-                        <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-subtle)" }}>
-                          <div style={{ width: 16, height: 16, borderRadius: "50%", background: v.color, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            <Icon size={9} color="var(--canvas)" />
-                          </div>
-                          {v.label}
-                        </div>
-                      );
-                    })}
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-subtle)" }}>
-                      <div style={{ width: 10, height: 10, borderRadius: "50%", border: "2px solid var(--danger)" }} /> Signalement &lt; 15 min
+                  {Object.entries(TYPES).map(([k, v]) => (
+                    <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-subtle)" }}>
+                      <div style={{ width: 10, height: 10, borderRadius: "50%", background: v.color }} /> {v.short} — {v.label}
                     </div>
+                  ))}
+                </div>
+                <div style={{ display: "flex", gap: 16, marginTop: 10, flexWrap: "wrap" }}>
+                  {Object.entries(STATUTS).map(([k, v]) => {
+                    const Icon = v.icon;
+                    return (
+                      <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-subtle)" }}>
+                        <div style={{ width: 16, height: 16, borderRadius: "50%", background: v.color, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                          <Icon size={9} color="var(--canvas)" />
+                        </div>
+                        {v.label}
+                      </div>
+                    );
+                  })}
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-subtle)" }}>
+                    <div style={{ width: 10, height: 10, borderRadius: "50%", border: "2px solid var(--danger)" }} /> Signalement &lt; 15 min
                   </div>
                 </div>
-
-              <div>
-                {line.stations.map((name, i) => {
-                  const count = liveStationCounts[`${activeLine}__${name}`] || 0;
-                  const isLast = i === line.stations.length - 1;
-                  const pins = lineSignalements.filter((s) => s.station === name && s.statut !== "faux_positif");
-                  return (
-                    <div key={name} style={{ display: "flex", gap: 14 }}>
-                      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 16, flexShrink: 0 }}>
-                        <div style={{ width: 14, height: 14, borderRadius: "50%", background: "var(--canvas)", border: `3px solid ${line.color}`, flexShrink: 0 }} />
-                        {!isLast && <div style={{ width: 3, flex: 1, minHeight: 26, background: line.color, opacity: 0.5 }} />}
-                      </div>
-                      <div style={{ flex: 1, paddingBottom: 18 }}>
-                        <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-                          <span style={{ fontSize: 14, fontWeight: 600 }}>{name}</span>
-                          {count > 0 && <span className="mono" style={{ fontSize: 10, color: "var(--text-muted)" }}>{count} sign.</span>}
-                        </div>
-                        {pins.length > 0 && (
-                          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8, minWidth: 0 }}>
-                            {pins.map((s) => {
-                              const tsMs = new Date(s.created_at).getTime();
-                              const fresh = freshness(tsMs);
-                              const StatutIcon = STATUTS[s.statut].icon;
-                              const statutColor = STATUTS[s.statut].color;
-                              return (
-                                <div key={s.id} className="pin" onClick={() => setSelectedPin(s)} style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, cursor: "pointer", background: `${statutColor}1A`, border: "1px solid var(--border-color)", borderLeft: `4px solid ${statutColor}`, borderRadius: 6, padding: "6px 10px 6px 8px", transition: "transform 0.15s" }}>
-                                  <div title={STATUTS[s.statut].label} style={{ width: 22, height: 22, borderRadius: "50%", background: statutColor, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, animation: fresh.pulse ? "pulse-ring 1.6s infinite" : "none" }}>
-                                    <StatutIcon size={12} color="var(--canvas)" />
-                                  </div>
-                                  <span title={getTypeInfo(s.type).label} className="mono" style={{ fontSize: 9, fontWeight: 700, background: getTypeInfo(s.type).color, color: "var(--canvas)", borderRadius: 4, padding: "2px 6px", flexShrink: 0 }}>{getTypeInfo(s.type).short}</span>
-                                  <span style={{ fontSize: 12, color: "var(--text-secondary)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.description}</span>
-                                  <span className="mono" style={{ fontSize: 9, color: statutColor, flexShrink: 0, textTransform: "uppercase" }}>{STATUTS[s.statut].label}</span>
-                                  <span className="mono" style={{ fontSize: 10, color: fresh.color, flexShrink: 0 }}>{fresh.label}</span>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
               </div>
-            </div>
+            </section>
 
-            {/* Fil de tous les signalements */}
-            <div style={{ flex: "1 1 320px", display: "flex", flexDirection: "column", gap: 10, maxHeight: 780, overflowY: "auto" }}>
+            {/* Fil des signalements : les filtres existants restent cumulables avec la station sélectionnée. */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: 780, overflowY: "auto" }}>
               <div>
                 <div className="disp" style={{ fontSize: 14, color: "var(--text-muted)", textTransform: "uppercase", display: "flex", alignItems: "center", gap: 6 }}>
-                  <Activity size={14} /> Fil de tous les signalements
+                  <Activity size={14} /> {selectedNetworkStation ? `Fil des signalements — ${selectedNetworkStation.name}` : "Fil de tous les signalements"}
                 </div>
                 <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
-                  Signalements des dernières 24 heures{filStatusFilter !== "tous" && <> · filtre : {filStatusFilter === "actifs" ? "Actifs" : STATUTS[filStatusFilter].label}</>}
+                  Signalements des dernières 24 heures{selectedNetworkStation && <> · station : {selectedNetworkStation.name}</>}{filStatusFilter !== "tous" && <> · filtre : {filStatusFilter === "actifs" ? "Actifs" : STATUTS[filStatusFilter].label}</>}
                 </div>
               </div>
 
