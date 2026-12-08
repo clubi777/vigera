@@ -107,6 +107,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .heatmap-value { line-height: 1; }
 .heatmap-swatch { border: 1px solid rgba(213, 228, 226, .35); flex: 0 0 auto; }
 
+.report-type-option { display: flex; align-items: center; justify-content: center; gap: 7px; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.report-type-option--vss { position: relative; letter-spacing: .01em; }
+.report-type-option--vss:hover { box-shadow: 0 0 0 2px rgba(232, 93, 158, .16), 0 0 16px rgba(232, 93, 158, .1); }
+.report-type-vss-tag { margin-left: auto; padding: 2px 6px; border: 1px solid rgba(232, 93, 158, .55); border-radius: 999px; color: #F08AB8; background: rgba(232, 93, 158, .12); font: 700 10px/1.2 Inter, sans-serif; letter-spacing: .08em; }
+.legacy-type-notice { margin: -4px 0 14px; padding: 9px 10px; border: 1px solid var(--border-strong); border-radius: 7px; color: var(--text-secondary); background: rgba(132, 155, 157, .08); font-size: 11px; line-height: 1.5; }
+.legacy-type-notice strong { color: var(--text-primary); }
+
 @media (max-width: 900px) { .header-train { width: 30vw; } }
 @media (max-width: 760px) { .header-train { display: none; } .app-header { padding: 12px 14px !important; } .app-tabs { padding-inline: 12px !important; } }
 @media (max-width: 600px) {

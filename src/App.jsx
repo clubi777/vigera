@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from "react";
-import { AlertTriangle, AlertCircle, Ticket, Users, Clock, MapPin, X, ChevronRight, Activity, LogIn, ShieldCheck, Hand, Swords, MoreHorizontal, FileDown, Copy, WifiOff, Trash2, Phone, Search, Navigation, Pencil, CameraOff } from "lucide-react";
+import { AlertTriangle, AlertCircle, Ticket, Users, Clock, MapPin, X, ChevronRight, Activity, LogIn, ShieldCheck, Swords, MoreHorizontal, FileDown, Copy, WifiOff, Trash2, Phone, Search, Navigation, Pencil, CameraOff, ShieldAlert } from "lucide-react";
 import { supabase } from "./supabaseClient";
 import AdminPanel from "./AdminPanel";
 import jsPDF from "jspdf";
@@ -29,12 +29,24 @@ const LINES = {
 };
 
 const TYPES = {
+  vss: { label: "Violences sexistes et sexuelles", short: "VSS", icon: ShieldAlert, color: "#E85D9E" },
+  agression_physique: { label: "Agression physique", short: "AGP", icon: Swords, color: "#D85D64" },
   pickpocket: { label: "Vol à la tire", short: "VOL", icon: AlertTriangle, color: "#D6B66D" },
   vente: { label: "Vente illégale de titres", short: "VTT", icon: Ticket, color: "#AFCB78" },
-  attouchement: { label: "Attouchement", short: "ATT", icon: Hand, color: "#F0559C" },
-  agression: { label: "Agression", short: "AGR", icon: Swords, color: "#D85D64" },
   camera_obstruee: { label: "Caméra obstruée", short: "CAM", icon: CameraOff, color: "#8B5CF6" },
   autre: { label: "Autre", short: "AUTRE", icon: MoreHorizontal, color: "#93AEB0" },
+};
+
+// Identifiants historiques conservés pour afficher et filtrer les signalements déjà enregistrés.
+// Ils ne sont jamais proposés lors de la création d'un nouveau signalement.
+const LEGACY_TYPES = {
+  attouchement: { label: "Historique — Attouchement (ancienne catégorie)", short: "HIST. ATT.", icon: AlertTriangle, color: "#B47A96", historical: true },
+  agression: { label: "Historique — Agression (ancienne catégorie)", short: "HIST. AGR.", icon: Swords, color: "#B77A7E", historical: true },
+};
+const ALL_TYPES = { ...TYPES, ...LEGACY_TYPES };
+const getTypeInfo = (type) => ALL_TYPES[type] || {
+  label: `Historique — catégorie inconnue (${type || "sans type"})`,
+  short: "HIST.", icon: AlertTriangle, color: "#849B9D", historical: true,
 };
 
 // Pictogramme distinct par statut (forme + couleur), en plus du texte —
@@ -279,7 +291,7 @@ export default function Vigera() {
   function duplicateSignalement(s) {
     setActiveLine(s.ligne);
     setEditingId(null);
-    setForm({ line: s.ligne, station: s.station, type: s.type, priorite: s.priorite || "normale", nb: s.nb_personnes, desc: s.description });
+    setForm({ line: s.ligne, station: s.station, type: TYPES[s.type] ? s.type : "", priorite: s.priorite || "normale", nb: s.nb_personnes, desc: s.description });
     setShowForm(true);
   }
 
@@ -497,7 +509,7 @@ export default function Vigera() {
   }, [signalements, searchStart, searchEnd, searchType, searchLine]);
 
   const searchBreakdown = useMemo(() => {
-    const counts = { pickpocket: 0, vente: 0, attouchement: 0, agression: 0, camera_obstruee: 0, autre: 0 };
+    const counts = Object.fromEntries(Object.keys(ALL_TYPES).map((type) => [type, 0]));
     searchResults.forEach((s) => { counts[s.type] = (counts[s.type] || 0) + 1; });
     return counts;
   }, [searchResults]);
@@ -547,6 +559,10 @@ export default function Vigera() {
   const canEditStatut = profile?.role !== "agent_station" && profile?.role !== "operateur_video";
 
   async function submitForm() {
+    if (!form.type || (!editingId && !TYPES[form.type])) {
+      setFormError("Merci de choisir une catégorie parmi les catégories disponibles.");
+      return;
+    }
     if (!form.desc.trim()) {
       setFormError("Merci de renseigner une description.");
       return;
@@ -705,7 +721,7 @@ export default function Vigera() {
         ? `Période : ${new Date(searchStart).toLocaleDateString("fr-FR")}`
         : `Période : du ${new Date(searchStart).toLocaleDateString("fr-FR")} au ${new Date(searchEnd).toLocaleDateString("fr-FR")}`;
       const filtersLabel = [
-        searchType !== "all" ? `Type : ${TYPES[searchType].label}` : null,
+        searchType !== "all" ? `Type : ${getTypeInfo(searchType).label}` : null,
         searchLine !== "all" ? `Ligne : ${LINES[searchLine].name}` : null,
       ].filter(Boolean).join(" · ");
 
@@ -722,7 +738,7 @@ export default function Vigera() {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9.5);
       doc.setTextColor(...gray);
-      const breakdownLine = Object.entries(TYPES).filter(([k]) => searchBreakdown[k] > 0).map(([k, v]) => `${searchBreakdown[k]} ${v.label.toLowerCase()}`).join(" · ") || "aucun détail";
+      const breakdownLine = Object.entries(searchBreakdown).filter(([, count]) => count > 0).map(([k, count]) => `${count} ${getTypeInfo(k).label.toLowerCase()}`).join(" · ") || "aucun détail";
       doc.text(breakdownLine, left, 53);
 
       autoTable(doc, {
@@ -846,7 +862,7 @@ export default function Vigera() {
           ? trackedSignalements.flatMap((s, gi) =>
               s.trajectoire.map((pos, idx) => [
                 idx === 0 ? `#${gi + 1} — ${s.station}` : "",
-                idx === 0 ? TYPES[s.type]?.label || s.type : "",
+                idx === 0 ? getTypeInfo(s.type).label : "",
                 idx === 0 ? s.description.slice(0, 45) : "",
                 pos.station,
                 LINES[pos.ligne]?.name || pos.ligne,
@@ -1056,7 +1072,7 @@ export default function Vigera() {
 
               <div className={`legend-body${showLegend ? "" : " collapsed"}`} style={{ background: "var(--canvas)", border: "1px solid var(--border-color)", borderRadius: 8, padding: "12px 14px", marginBottom: 20 }}>
                 <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-                    {Object.entries(TYPES).map(([k, v]) => (
+                    {Object.entries(ALL_TYPES).map(([k, v]) => (
                       <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-subtle)" }}>
                         <div style={{ width: 10, height: 10, borderRadius: "50%", background: v.color }} /> {v.short} — {v.label}
                       </div>
@@ -1108,7 +1124,7 @@ export default function Vigera() {
                                   <div title={STATUTS[s.statut].label} style={{ width: 22, height: 22, borderRadius: "50%", background: statutColor, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, animation: fresh.pulse ? "pulse-ring 1.6s infinite" : "none" }}>
                                     <StatutIcon size={12} color="var(--canvas)" />
                                   </div>
-                                  <span title={TYPES[s.type].label} className="mono" style={{ fontSize: 9, fontWeight: 700, background: TYPES[s.type].color, color: "var(--canvas)", borderRadius: 4, padding: "2px 6px", flexShrink: 0 }}>{TYPES[s.type].short}</span>
+                                  <span title={getTypeInfo(s.type).label} className="mono" style={{ fontSize: 9, fontWeight: 700, background: getTypeInfo(s.type).color, color: "var(--canvas)", borderRadius: 4, padding: "2px 6px", flexShrink: 0 }}>{getTypeInfo(s.type).short}</span>
                                   <span style={{ fontSize: 12, color: "var(--text-secondary)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.description}</span>
                                   <span className="mono" style={{ fontSize: 9, color: statutColor, flexShrink: 0, textTransform: "uppercase" }}>{STATUTS[s.statut].label}</span>
                                   <span className="mono" style={{ fontSize: 10, color: fresh.color, flexShrink: 0 }}>{fresh.label}</span>
@@ -1147,14 +1163,15 @@ export default function Vigera() {
                 </div>
                 <select value={filTypeFilter} onChange={(e) => setFilTypeFilter(e.target.value)} style={{ background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: "7px 8px", fontSize: 12 }}>
                   <option value="tous" style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>Tous les types</option>
-                  {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{v.label}</option>)}
+                  {Object.entries(ALL_TYPES).map(([k, v]) => <option key={k} value={k} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{v.label}</option>)}
                 </select>
               </div>
 
               {filFeed.map((s) => {
                 const tsMs = new Date(s.created_at).getTime();
                 const fresh = freshness(tsMs);
-                const Icon = TYPES[s.type].icon;
+                const typeInfo = getTypeInfo(s.type);
+                const Icon = typeInfo.icon;
                 const statutInfo = STATUTS[s.statut];
                 const StatutIcon = statutInfo.icon;
                 const priosInfo = PRIORITES[s.priorite || "normale"];
@@ -1163,8 +1180,8 @@ export default function Vigera() {
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 8 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                         <span className="mono" style={{ fontSize: 10, background: LINES[s.ligne].color, color: LINES[s.ligne].dark ? "#fff" : "var(--canvas)", borderRadius: 4, padding: "1px 5px" }}>{s.ligne}</span>
-                        <Icon size={15} color={TYPES[s.type].color} />
-                        <span title={TYPES[s.type].label} className="mono" style={{ fontSize: 9, fontWeight: 700, background: TYPES[s.type].color, color: "var(--canvas)", borderRadius: 4, padding: "2px 6px" }}>{TYPES[s.type].short}</span>
+                        <Icon size={15} color={typeInfo.color} />
+                        <span title={typeInfo.label} className="mono" style={{ fontSize: 9, fontWeight: 700, background: typeInfo.color, color: "var(--canvas)", borderRadius: 4, padding: "2px 6px" }}>{typeInfo.short}</span>
                         {priosInfo.rank > 0 && (
                           <span title={`Priorité ${priosInfo.label}`} className="mono" style={{ fontSize: 9, fontWeight: 700, background: `${priosInfo.color}22`, color: priosInfo.color, border: `1px solid ${priosInfo.color}`, borderRadius: 4, padding: "2px 6px" }}>{priosInfo.short}</span>
                         )}
@@ -1301,7 +1318,7 @@ export default function Vigera() {
                 <label style={{ fontSize: 11, color: "var(--text-subtle)", display: "block", marginBottom: 4 }}>Type</label>
                 <select value={searchType} onChange={(e) => setSearchType(e.target.value)} style={{ background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: "8px 10px", colorScheme: "dark" }}>
                   <option value="all" style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>Tous types</option>
-                  {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{v.label}</option>)}
+                  {Object.entries(ALL_TYPES).map(([k, v]) => <option key={k} value={k} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{v.label}</option>)}
                 </select>
               </div>
               <div>
@@ -1322,7 +1339,7 @@ export default function Vigera() {
 
             <div style={{ fontSize: 14, marginBottom: 12 }}>
               <strong>{searchResults.length}</strong> signalement{searchResults.length > 1 ? "s" : ""} trouvé{searchResults.length > 1 ? "s" : ""}
-              <span style={{ color: "var(--text-muted)" }}> — {Object.entries(TYPES).filter(([k]) => searchBreakdown[k] > 0).map(([k, v]) => `${searchBreakdown[k]} ${v.label.toLowerCase()}`).join(" · ") || "aucun détail"}</span>
+              <span style={{ color: "var(--text-muted)" }}> — {Object.entries(searchBreakdown).filter(([, count]) => count > 0).map(([k, count]) => `${count} ${getTypeInfo(k).label.toLowerCase()}`).join(" · ") || "aucun détail"}</span>
             </div>
 
             {searchResults.length > 0 && (
@@ -1330,7 +1347,7 @@ export default function Vigera() {
                 {searchResults.map((s) => (
                   <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderBottom: "1px solid var(--border-color)", fontSize: 12 }}>
                     <span className="mono" style={{ fontSize: 10, background: LINES[s.ligne].color, color: LINES[s.ligne].dark ? "#fff" : "var(--canvas)", borderRadius: 4, padding: "1px 5px" }}>{s.ligne}</span>
-                    <span style={{ flex: 1 }}>{s.station} — {TYPES[s.type].label}</span>
+                    <span style={{ flex: 1 }}>{s.station} — {getTypeInfo(s.type).label}</span>
                     <span className="mono" style={{ color: STATUTS[s.statut].color }}>{STATUTS[s.statut].label}</span>
                     <span className="mono" style={{ color: "var(--text-muted)" }}>{new Date(s.created_at).toLocaleDateString("fr-FR")} {fmtTime(new Date(s.created_at).getTime())}</span>
                   </div>
@@ -1454,7 +1471,7 @@ export default function Vigera() {
                     <div key={item.id} style={{ display: "flex", gap: 10, fontSize: 13, alignItems: "flex-start", flexWrap: "wrap" }}>
                       <span className="mono" style={{ fontSize: 10, color: "var(--text-muted)", flexShrink: 0, paddingTop: 2 }}>{idx + 1}.</span>
                       <span style={{ fontWeight: 600, flexShrink: 0 }}>{item.station}</span>
-                      <span className="mono" style={{ fontSize: 9, fontWeight: 700, background: TYPES[item.type].color, color: "var(--canvas)", borderRadius: 3, padding: "2px 5px", flexShrink: 0 }}>{TYPES[item.type].short}</span>
+                      <span className="mono" style={{ fontSize: 9, fontWeight: 700, background: getTypeInfo(item.type).color, color: "var(--canvas)", borderRadius: 3, padding: "2px 5px", flexShrink: 0 }}>{getTypeInfo(item.type).short}</span>
                       <span style={{ color: "var(--text-secondary)", flex: 1, minWidth: 120 }}>{item.description}</span>
                       <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0, whiteSpace: "nowrap" }}>{fmtDateTime(new Date(item.created_at).getTime())}</span>
                     </div>
@@ -1480,7 +1497,7 @@ export default function Vigera() {
                 <div key={s.id} style={{ background: "var(--canvas)", border: "1px solid var(--border-color)", borderLeft: "4px solid var(--accent)", borderRadius: 8, padding: 14, marginBottom: 12 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
                     <span className="mono" style={{ fontSize: 11, background: LINES[s.ligne].color, color: LINES[s.ligne].dark ? "#fff" : "var(--canvas)", borderRadius: 4, padding: "2px 7px" }}>{s.ligne}</span>
-                    <span className="mono" style={{ fontSize: 9, fontWeight: 700, background: TYPES[s.type].color, color: "var(--canvas)", borderRadius: 4, padding: "2px 6px" }}>{TYPES[s.type].short}</span>
+                    <span className="mono" style={{ fontSize: 9, fontWeight: 700, background: getTypeInfo(s.type).color, color: "var(--canvas)", borderRadius: 4, padding: "2px 6px" }}>{getTypeInfo(s.type).short}</span>
                     <span style={{ fontWeight: 700, fontSize: 14 }}>{s.station}</span>
                     <span style={{ color: "var(--text-subtle)", fontSize: 13 }}>— {s.description}</span>
                   </div>
@@ -1523,12 +1540,26 @@ export default function Vigera() {
 
             <label style={{ fontSize: 12, color: "var(--text-subtle)" }}>Type</label>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4, marginBottom: 14 }}>
-              {Object.entries(TYPES).map(([k, v]) => (
-                <button type="button" key={k} onClick={() => setForm({ ...form, type: k })} style={{ padding: "8px 10px", borderRadius: 6, border: form.type === k ? `1px solid ${v.color}` : "1px solid var(--border-color)", background: form.type === k ? `${v.color}22` : "var(--canvas)", color: form.type === k ? v.color : "var(--text-subtle)", fontSize: 13, cursor: "pointer" }}>
-                  {v.label}
+              {Object.entries(TYPES).map(([k, v]) => {
+                const TypeIcon = v.icon;
+                return (
+                <button type="button" key={k} aria-pressed={form.type === k} title={k === "vss" ? "Inclut les attouchements sexuels" : undefined} className={`report-type-option${k === "vss" ? " report-type-option--vss" : ""}`} onClick={() => setForm({ ...form, type: k })} style={{ padding: "8px 10px", borderRadius: 6, border: form.type === k ? `1px solid ${v.color}` : "1px solid var(--border-color)", background: form.type === k ? `${v.color}22` : "var(--canvas)", color: form.type === k ? v.color : "var(--text-subtle)", fontSize: 13, cursor: "pointer", ...(k === "vss" ? { gridColumn: "1 / -1", minHeight: 48, borderWidth: 2, fontWeight: 700, boxShadow: "inset 0 0 0 1px rgba(232, 93, 158, .12)" } : {}) }}>
+                  <TypeIcon size={k === "vss" ? 17 : 14} aria-hidden="true" />
+                  <span>{v.label}</span>
+                  {k === "vss" && <span className="report-type-vss-tag">VSS</span>}
                 </button>
-              ))}
+              );})}
             </div>
+            {editingId && !TYPES[form.type] && (
+              <div className="legacy-type-notice" role="status">
+                Catégorie historique conservée : <strong>{getTypeInfo(form.type).label}</strong>. Choisissez une nouvelle catégorie uniquement si une requalification est intentionnelle.
+              </div>
+            )}
+            {!form.type && !editingId && (
+              <div className="legacy-type-notice" role="status">
+                Ce doublon provient d'une catégorie historique. Sélectionnez une catégorie actuelle pour le nouveau signalement.
+              </div>
+            )}
 
             <label style={{ fontSize: 12, color: "var(--text-subtle)" }}>Priorité</label>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 4, marginBottom: 14 }}>
@@ -1568,7 +1599,7 @@ export default function Vigera() {
               </div>
               <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 10 }}>{pin.description}</div>
               <div className="mono" style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 14 }}>
-                {LINES[pin.ligne].name} · {TYPES[pin.type].short} — {TYPES[pin.type].label} · {pin.nb_personnes} pers. · {equipeLabel(pin)} · {fmtTime(new Date(pin.created_at).getTime())}
+                {LINES[pin.ligne].name} · {getTypeInfo(pin.type).short} — {getTypeInfo(pin.type).label} · {pin.nb_personnes} pers. · {equipeLabel(pin)} · {fmtTime(new Date(pin.created_at).getTime())}
               </div>
 
               <label style={{ fontSize: 12, color: "var(--text-subtle)", display: "flex", alignItems: "center", gap: 6 }}>
