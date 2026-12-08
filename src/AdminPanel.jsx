@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { UserPlus, Pencil, Trash2, KeyRound, X } from "lucide-react";
+import { UserPlus, Pencil, Trash2, KeyRound, X, Download, RefreshCw } from "lucide-react";
 import { supabase } from "./supabaseClient";
+import { serializeOfflineQueueDiagnostic } from "./offlineQueueDiagnostic";
 
 const LINE_IDS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "A", "B"];
 
@@ -43,11 +44,19 @@ async function callFunction(action, payload) {
   return json;
 }
 
-export default function AdminPanel({ onClose }) {
+export default function AdminPanel({
+  onClose,
+  isAdmin = false,
+  offlineDiagnosticMode = false,
+  offlineDiagnosticData = null,
+  offlineDiagnosticError = "",
+  onInspectOfflineQueue,
+}) {
   const [agents, setAgents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [modal, setModal] = useState(null); // { mode: "create" | "edit" | "password", agent? }
+  const [diagnosticExportError, setDiagnosticExportError] = useState("");
 
   const loadAgents = useCallback(async () => {
     setLoading(true);
@@ -69,6 +78,28 @@ export default function AdminPanel({ onClose }) {
     }
   }
 
+  function exportOfflineDiagnostic() {
+    if (!isAdmin || !offlineDiagnosticMode || !offlineDiagnosticData) return;
+    setDiagnosticExportError("");
+    let objectUrl;
+    try {
+      const json = serializeOfflineQueueDiagnostic(offlineDiagnosticData);
+      const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+      objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = `vigera-file-hors-ligne-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch {
+      setDiagnosticExportError("L’export JSON n’a pas pu être généré dans ce navigateur.");
+    } finally {
+      if (objectUrl) window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+    }
+  }
+
   return (
     <div style={{ padding: 20 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
@@ -79,6 +110,65 @@ export default function AdminPanel({ onClose }) {
       </div>
 
       {error && <div style={{ fontSize: 13, color: "var(--danger)", marginBottom: 12 }}>{error}</div>}
+
+      {isAdmin && (
+        <section className="offline-diagnostic-panel" aria-labelledby="offline-diagnostic-title">
+          <div className="offline-diagnostic-heading">
+            <div>
+              <h2 id="offline-diagnostic-title">Diagnostic de la file hors ligne</h2>
+              <p>Lecture locale uniquement : aucune synchronisation, écriture ou suppression de la file.</p>
+            </div>
+          </div>
+
+          {!offlineDiagnosticMode ? (
+            <div className="offline-diagnostic-help">
+              Avant la connexion, fermez les autres onglets VIGERA ouverts sur cette même origine, puis rouvrez cette adresse avec <code>?offline-diagnostic=1</code> et connectez-vous comme administrateur. Chaque navigateur, profil et origine possède sa propre file.
+            </div>
+          ) : (
+            <>
+              <div className="offline-diagnostic-help">
+                La synchronisation est suspendue dans cet onglet. Gardez ce mode ouvert jusqu’à la fin du contrôle et ne rouvrez pas la même origine dans un onglet normal pendant ce temps.
+              </div>
+              <div className="offline-diagnostic-actions">
+                <button className="btn-secondary" type="button" onClick={onInspectOfflineQueue}>
+                  <RefreshCw size={14} /> {offlineDiagnosticData ? "Actualiser la lecture" : "Lire la file locale"}
+                </button>
+                <button className="btn-secondary" type="button" onClick={exportOfflineDiagnostic} disabled={!offlineDiagnosticData}>
+                  <Download size={14} /> Exporter le diagnostic JSON
+                </button>
+              </div>
+              <p className="offline-diagnostic-privacy">L’export contient uniquement l’origine, la date, le nombre d’entrées, leur identifiant local et leur catégorie. Les descriptions, stations, lignes et identifiants d’agents sont exclus.</p>
+              {offlineDiagnosticError && <div className="offline-diagnostic-error" role="alert">{offlineDiagnosticError}</div>}
+              {diagnosticExportError && <div className="offline-diagnostic-error" role="alert">{diagnosticExportError}</div>}
+              {offlineDiagnosticData && (
+                <>
+                  <div className="offline-diagnostic-counts" aria-live="polite">
+                    <div><span>En attente</span><strong>{offlineDiagnosticData.pendingCount}</strong></div>
+                    <div><span>Anciennes catégories</span><strong>{offlineDiagnosticData.legacyCount}</strong></div>
+                    <div><span>Origine</span><strong className="offline-diagnostic-origin">{offlineDiagnosticData.origin || "—"}</strong></div>
+                  </div>
+                  {offlineDiagnosticData.entries.length === 0 ? (
+                    <div className="offline-diagnostic-empty">Aucun signalement en attente dans cette file.</div>
+                  ) : (
+                    <div className="offline-diagnostic-list" role="table" aria-label="Entrées de la file hors ligne">
+                      <div className="offline-diagnostic-row offline-diagnostic-row--header" role="row">
+                        <span role="columnheader">Identifiant local</span><span role="columnheader">Catégorie</span><span role="columnheader">Repérage</span>
+                      </div>
+                      {offlineDiagnosticData.entries.map((entry, index) => (
+                        <div className="offline-diagnostic-row" role="row" key={`${entry.localId || "sans-id"}-${index}`}>
+                          <span className="offline-diagnostic-id">{entry.localId || "Identifiant indisponible"}</span>
+                          <span>{entry.categoryLabel} <span className="offline-diagnostic-category-id">({entry.categoryId})</span></span>
+                          <span className={entry.legacy ? "offline-diagnostic-legacy" : "offline-diagnostic-current"}>{entry.legacy ? "Ancienne catégorie" : "Catégorie actuelle"}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </section>
+      )}
 
       <div style={{ background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, overflow: "hidden" }}>
         {loading && <div style={{ padding: 16, fontSize: 13, color: "var(--text-muted)" }}>Chargement…</div>}

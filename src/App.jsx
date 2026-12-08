@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { AlertTriangle, AlertCircle, Ticket, Users, Clock, MapPin, X, ChevronRight, Activity, LogIn, ShieldCheck, Swords, MoreHorizontal, FileDown, Copy, WifiOff, Trash2, Phone, Search, Navigation, Pencil, CameraOff, ShieldAlert } from "lucide-react";
 import { supabase } from "./supabaseClient";
 import AdminPanel from "./AdminPanel";
+import { createOfflineQueueDiagnostic, OFFLINE_QUEUE_KEY } from "./offlineQueueDiagnostic";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -170,6 +171,7 @@ function equipeLabel(s) {
 }
 
 export default function Vigera() {
+  const offlineDiagnosticMode = new URLSearchParams(window.location.search).get("offline-diagnostic") === "1";
   const [session, setSession] = useState(null);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [profile, setProfile] = useState(null); // ligne de public.agents pour l'utilisateur connecté
@@ -254,24 +256,30 @@ export default function Vigera() {
   const [editingId, setEditingId] = useState(null);
   const [showLegend, setShowLegend] = useState(false);
   // ---- Mode hors-ligne basique : file d'attente locale, envoi auto au retour réseau ----
-  const OFFLINE_QUEUE_KEY = "vigera_offline_queue";
   const [pendingCount, setPendingCount] = useState(() => {
     try { return (JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || "[]")).length; } catch { return 0; }
   });
+  const [offlineDiagnosticData, setOfflineDiagnosticData] = useState(null);
+  const [offlineDiagnosticError, setOfflineDiagnosticError] = useState("");
 
   function readQueue() {
     try { return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || "[]"); } catch { return []; }
   }
   function writeQueue(q) {
+    if (offlineDiagnosticMode) return;
     localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(q));
     setPendingCount(q.length);
   }
   function queueOffline(payload) {
+    if (offlineDiagnosticMode) return false;
     const q = readQueue();
     q.push({ ...payload, _localId: `${Date.now()}-${Math.random().toString(36).slice(2)}` });
     writeQueue(q);
+    return true;
   }
   async function flushOfflineQueue() {
+    // Garde central : tous les déclencheurs, présents ou futurs, sont neutralisés en mode diagnostic.
+    if (offlineDiagnosticMode) return;
     const q = readQueue();
     if (q.length === 0) return;
     const remaining = [];
@@ -282,6 +290,20 @@ export default function Vigera() {
     }
     writeQueue(remaining);
     if (remaining.length < q.length) fetchSignalements();
+  }
+
+  function inspectOfflineQueue() {
+    if (profile?.role !== "admin" || !offlineDiagnosticMode) return;
+    setOfflineDiagnosticError("");
+    try {
+      const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
+      const queue = raw === null ? [] : JSON.parse(raw);
+      if (!Array.isArray(queue)) throw new TypeError("Format de file inattendu.");
+      setOfflineDiagnosticData(createOfflineQueueDiagnostic(queue, { origin: window.location.origin }));
+    } catch {
+      setOfflineDiagnosticData(null);
+      setOfflineDiagnosticError("Impossible de lire la file locale ou son format JSON est invalide. Aucune donnée n’a été modifiée.");
+    }
   }
   const [selectedPin, setSelectedPin] = useState(null);
   const [form, setForm] = useState({ line: "1", station: LINES["1"].stations[7], type: "pickpocket", priorite: "normale", nb: 1, desc: "" });
@@ -407,11 +429,11 @@ export default function Vigera() {
   // déjà là mais que des signalements ont été mis en attente en fermant
   // l'appli précédemment.
   useEffect(() => {
-    if (!session) return;
+    if (!session || offlineDiagnosticMode) return;
     flushOfflineQueue();
     window.addEventListener("online", flushOfflineQueue);
     return () => window.removeEventListener("online", flushOfflineQueue);
-  }, [session]);
+  }, [session, offlineDiagnosticMode]);
 
   async function handleAuth() {
     setAuthError("");
@@ -559,6 +581,10 @@ export default function Vigera() {
   const canEditStatut = profile?.role !== "agent_station" && profile?.role !== "operateur_video";
 
   async function submitForm() {
+    if (offlineDiagnosticMode) {
+      setFormError("L’envoi de signalements est suspendu pendant le diagnostic de la file hors ligne.");
+      return;
+    }
     if (!form.type || (!editingId && !TYPES[form.type])) {
       setFormError("Merci de choisir une catégorie parmi les catégories disponibles.");
       return;
@@ -990,6 +1016,12 @@ export default function Vigera() {
         </div>
       </div>
 
+      {offlineDiagnosticMode && (
+        <div className="offline-diagnostic-banner" role="status">
+          Mode diagnostic actif — synchronisation et envoi de nouveaux signalements suspendus dans cet onglet.
+        </div>
+      )}
+
       {/* Tabs */}
       <div className="app-tabs" style={{ display: "flex", gap: 4, padding: "12px 20px 0", borderBottom: "1px solid var(--border-color)" }}>
         {[["carte", "Carte live"], ...(profile?.role === "agent_station" ? [] : [["stats", "Statistiques"]])].map(([key, label]) => (
@@ -1000,7 +1032,14 @@ export default function Vigera() {
       </div>
 
       {tab === "admin" && profile?.role === "admin" ? (
-        <AdminPanel onClose={() => setTab("carte")} />
+        <AdminPanel
+          onClose={() => setTab("carte")}
+          isAdmin={profile?.role === "admin"}
+          offlineDiagnosticMode={offlineDiagnosticMode}
+          offlineDiagnosticData={offlineDiagnosticData}
+          offlineDiagnosticError={offlineDiagnosticError}
+          onInspectOfflineQueue={inspectOfflineQueue}
+        />
       ) : dataLoading ? (
         <div style={{ padding: 40, textAlign: "center", color: "var(--text-muted)" }}>Chargement des signalements…</div>
       ) : tab === "carte" ? (
