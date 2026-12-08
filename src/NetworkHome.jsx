@@ -302,6 +302,8 @@ export default function NetworkHome({
               terminalLabel={mapLine.terminalLabel}
               mobileAxisX={mapLine.mobileAxisX}
               mobileStationRowCount={mapLine.mobileStationRowCount}
+              mobileStartLabel={mapLine.mobileStartLabel}
+              mobileRoutePaths={mapLine.mobileRoutePaths}
               mapTitle={mapLine.mapTitle}
               mapDescription={mapLine.mapDescription}
               stationCounts={stationCounts}

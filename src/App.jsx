@@ -16,7 +16,7 @@ import line8Stations from "./data/line8Stations";
 import line9Stations from "./data/line9Stations";
 import line10Stations, { line10RouteSegments } from "./data/line10Stations";
 import line11Stations from "./data/line11Stations";
-import rerAStations, { rerARouteSegments } from "./data/rerAStations";
+import rerAStations, { rerAMobileRoutePaths, rerARouteSegments } from "./data/rerAStations";
 import { createOfflineQueueDiagnostic, OFFLINE_QUEUE_KEY } from "./offlineQueueDiagnostic";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -40,7 +40,7 @@ const LINES = {
   "12": { name: "Ligne 12", color: "#00814F", dark: true, stations: ["Front Populaire", "Porte de la Chapelle", "Marx Dormoy", "Marcadet–Poissonniers", "Jules Joffrin", "Lamarck–Caulaincourt", "Abbesses", "Pigalle", "Saint-Georges", "Notre-Dame-de-Lorette", "Trinité–d'Estienne d'Orves", "Saint-Lazare", "Madeleine", "Concorde", "Assemblée Nationale", "Solférino", "Rue du Bac", "Sèvres–Babylone", "Rennes", "Notre-Dame-des-Champs", "Montparnasse–Bienvenüe", "Falguière", "Pasteur", "Volontaires", "Vaugirard", "Convention", "Porte de Versailles", "Corentin Celton", "Mairie d'Issy"] },
   "13": { name: "Ligne 13", color: "#98D4E2", dark: false, stations: ["Asnières–Gennevilliers Les Courtilles", "Les Agnettes", "Gabriel Péri", "Mairie de Clichy", "Porte de Clichy", "Brochant", "La Fourche", "Place de Clichy", "Liège", "Saint-Lazare", "Miromesnil", "Champs-Élysées–Clemenceau", "Invalides", "Varenne", "Saint-François-Xavier", "Duroc", "Montparnasse–Bienvenüe", "Gaîté", "Pernety", "Plaisance", "Porte de Vanves", "Malakoff–Plateau de Vanves", "Malakoff–Rue Étienne Dolet", "Châtillon–Montrouge"] },
   "14": { name: "Ligne 14", color: "#662483", dark: true, stations: ["Saint-Denis–Pleyel", "Mairie de Saint-Ouen", "Saint-Ouen", "Porte de Clichy", "Pont Cardinet", "Saint-Lazare", "Madeleine", "Pyramides", "Châtelet", "Gare de Lyon", "Bercy", "Cour Saint-Émilion", "Bibliothèque François Mitterrand", "Olympiades", "Maison Blanche", "Kremlin-Bicêtre Hôpital", "Villejuif Institut Gustave Roussy", "L'Haÿ-les-Roses", "Chevilly Trois Communes", "Thiais–Orly", "Aéroport d'Orly"] },
-  "A": { name: "RER A", color: "#E3051C", dark: true, stations: rerAStations.map((station) => station.name), mapWidth: 2580, mapHeight: 420, startLabel: "3 BRANCHES OUEST", endLabel: "2 BRANCHES EST", terminalLabel: "5 TERMINI", mobileAxisX: 180, mobileStationRowCount: 29, mapTitle: "46 gares · 5 branches", mapDescription: "Cergy, Poissy et Saint-Germain-en-Laye à l'ouest ; Boissy-Saint-Léger et Marne-la-Vallée–Chessy à l'est." },
+  "A": { name: "RER A", color: "#E3051C", dark: true, stations: rerAStations.map((station) => station.name), mapWidth: 1980, mapHeight: 420, startLabel: "LA DÉFENSE", endLabel: "2 BRANCHES EST", terminalLabel: "2 TERMINI", mobileStartLabel: "LA DÉFENSE", mobileAxisX: 180, mobileStationRowCount: 27, mapTitle: "27 gares · 2 branches", mapDescription: "Depuis La Défense, tronc commun jusqu'à Vincennes puis branches vers Boissy-Saint-Léger et Marne-la-Vallée–Chessy." },
   "B": { name: "RER B", color: "#5291CE", dark: true, stations: ["Aéroport Charles de Gaulle 2", "Aéroport Charles de Gaulle 1", "Parc des Expositions", "Villepinte", "Sevran–Beaudottes", "Aulnay-sous-Bois", "Le Blanc-Mesnil", "Drancy", "Le Bourget", "La Courneuve–Aubervilliers", "La Plaine–Stade de France", "Gare du Nord", "Châtelet–Les Halles", "Saint-Michel–Notre-Dame", "Luxembourg", "Port-Royal", "Denfert-Rochereau", "Cité Universitaire", "Gentilly", "Laplace", "Bourg-la-Reine", "Massy–Palaiseau", "Saint-Rémy-lès-Chevreuse"] },
 };
 
@@ -1036,6 +1036,8 @@ export default function Vigera() {
     terminalLabel: LINES[id].terminalLabel,
     mobileAxisX: LINES[id].mobileAxisX,
     mobileStationRowCount: LINES[id].mobileStationRowCount,
+    mobileStartLabel: LINES[id].mobileStartLabel,
+    mobileRoutePaths: id === "A" ? rerAMobileRoutePaths : undefined,
     mapTitle: LINES[id].mapTitle,
     mapDescription: LINES[id].mapDescription,
   }));
@@ -1254,6 +1256,8 @@ export default function Vigera() {
           terminalLabel={networkMapLine.terminalLabel}
           mobileAxisX={networkMapLine.mobileAxisX}
           mobileStationRowCount={networkMapLine.mobileStationRowCount}
+          mobileStartLabel={networkMapLine.mobileStartLabel}
+          mobileRoutePaths={networkMapLine.mobileRoutePaths}
           mapTitle={networkMapLine.mapTitle}
           mapDescription={networkMapLine.mapDescription}
             stationCounts={networkStationCounts}

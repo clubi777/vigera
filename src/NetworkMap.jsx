@@ -42,8 +42,10 @@ export default function NetworkMap({
   startLabel = "OUEST",
   endLabel = "EST",
   terminalLabel = "TERMINUS",
+  mobileStartLabel,
   mobileAxisX = MOBILE_AXIS_X,
   mobileStationRowCount,
+  mobileRoutePaths,
   mapTitle,
   mapDescription,
 }) {
@@ -74,12 +76,15 @@ export default function NetworkMap({
   })), [isMobileLayout, stationRecords]);
   const routeStationById = useMemo(() => new Map(stations.map((station) => [station.id, station])), [stations]);
   const renderedRouteSegments = useMemo(() => routeSegments?.length ? routeSegments : [stationRecords.map((station) => station.id)], [routeSegments, stationRecords]);
-  const routePaths = useMemo(() => renderedRouteSegments.map((segment) => (
-    segment.map((stationId, index) => {
-      const station = routeStationById.get(stationId);
-      return station ? `${index === 0 ? "M" : "L"} ${station.x} ${station.y}` : "";
-    }).filter(Boolean).join(" ")
-  )).filter(Boolean), [renderedRouteSegments, routeStationById]);
+  const routePaths = useMemo(() => {
+    if (isMobileLayout && mobileRoutePaths?.length) return mobileRoutePaths;
+    return renderedRouteSegments.map((segment) => (
+      segment.map((stationId, index) => {
+        const station = routeStationById.get(stationId);
+        return station ? `${index === 0 ? "M" : "L"} ${station.x} ${station.y}` : "";
+      }).filter(Boolean).join(" ")
+    )).filter(Boolean);
+  }, [isMobileLayout, mobileRoutePaths, renderedRouteSegments, routeStationById]);
   const selectedCount = selectedStation ? Number(stationCounts[selectedStation.id]) || 0 : 0;
 
   function selectStation(station) {
@@ -132,7 +137,7 @@ export default function NetworkMap({
         >
           {isMobileLayout ? (
             <>
-              <text className="network-map-endpoint" x={mobileAxisX} y="20" textAnchor="middle">DÉPART</text>
+              <text className="network-map-endpoint" x={mobileAxisX} y="20" textAnchor="middle">{mobileStartLabel || "DÉPART"}</text>
               <text className="network-map-endpoint" x={mobileAxisX} y={mobileHeight - 8} textAnchor="middle">{terminalLabel}</text>
             </>
           ) : (
