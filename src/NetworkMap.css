@@ -36,6 +36,11 @@
   max-height: 285px;
 }
 
+.network-map-test.is-compact.is-desktop-layout.is-multibranch-map .network-map-scroll {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
 .network-map-test-header {
   display: flex;
   justify-content: space-between;

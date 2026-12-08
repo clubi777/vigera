@@ -44,6 +44,8 @@ export default function NetworkMap({
   terminalLabel = "TERMINUS",
   mobileAxisX = MOBILE_AXIS_X,
   mobileStationRowCount,
+  mapTitle,
+  mapDescription,
 }) {
   const [internalSelectedStationId, setInternalSelectedStationId] = useState(null);
   const isSelectionControlled = selectedStationIdProp !== undefined;
@@ -95,7 +97,7 @@ export default function NetworkMap({
 
   return (
     <section
-      className={`network-map-test${isMobileLayout ? " is-mobile-layout" : " is-desktop-layout"}${compact ? " is-compact" : ""}`}
+      className={`network-map-test${isMobileLayout ? " is-mobile-layout" : " is-desktop-layout"}${compact ? " is-compact" : ""}${(routeSegments?.length || 0) > 2 ? " is-multibranch-map" : ""}`}
       aria-labelledby={compact ? undefined : "network-map-test-title"}
       aria-label={compact ? `${resolvedLineName} : carte interactive des stations` : undefined}
       style={{
@@ -106,8 +108,8 @@ export default function NetworkMap({
       {!compact && <div className="network-map-test-header">
         <div>
           <div className="network-map-eyebrow">Carte opérationnelle · {resolvedLineName}</div>
-          <h2 id="network-map-test-title" className="disp network-map-title">De {stationRecords[0]?.name} à {stationRecords[stationRecords.length - 1]?.name}</h2>
-          <p className="network-map-description">Sélectionnez une station pour filtrer le fil. Les compteurs suivent ses filtres.</p>
+          <h2 id="network-map-test-title" className="disp network-map-title">{mapTitle || `De ${stationRecords[0]?.name} à ${stationRecords[stationRecords.length - 1]?.name}`}</h2>
+          <p className="network-map-description">{mapDescription || "Sélectionnez une station pour filtrer le fil. Les compteurs suivent ses filtres."}</p>
         </div>
         <div className="network-map-legend" aria-label="Légende du schéma">
           <span><i className="network-map-legend-line" aria-hidden="true" /> {resolvedLineName}</span>

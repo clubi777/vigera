@@ -12,6 +12,11 @@ import line4Stations from "./data/line4Stations";
 import line5Stations from "./data/line5Stations";
 import line6Stations from "./data/line6Stations";
 import line7Stations, { line7RouteSegments } from "./data/line7Stations";
+import line8Stations from "./data/line8Stations";
+import line9Stations from "./data/line9Stations";
+import line10Stations, { line10RouteSegments } from "./data/line10Stations";
+import line11Stations from "./data/line11Stations";
+import rerAStations, { rerARouteSegments } from "./data/rerAStations";
 import { createOfflineQueueDiagnostic, OFFLINE_QUEUE_KEY } from "./offlineQueueDiagnostic";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -28,20 +33,20 @@ const LINES = {
   "5": { name: "Ligne 5", color: "#F28E42", dark: false, stations: line5Stations.map((station) => station.name) },
   "6": { name: "Ligne 6", color: "#83C491", dark: false, stations: line6Stations.map((station) => station.name) },
   "7": { name: "Ligne 7", color: "#F3A4BA", dark: false, stations: line7Stations.map((station) => station.name), mapWidth: 1740, mapHeight: 420, startLabel: "NORD", endLabel: "SUD · BRANCHES", terminalLabel: "TERMINI", mobileAxisX: 180, mobileStationRowCount: 34 },
-  "8": { name: "Ligne 8", color: "#CEADD2", dark: false, stations: ["Balard", "Lourmel", "Boucicaut", "Félix Faure", "Commerce", "Avenue Émile Zola", "La Motte-Picquet–Grenelle", "École Militaire", "La Tour-Maubourg", "Invalides", "Concorde", "Madeleine", "Opéra", "Richelieu–Drouot", "Grands Boulevards", "Bonne Nouvelle", "Strasbourg–Saint-Denis", "République", "Filles du Calvaire", "Chemin Vert", "Bastille", "Ledru-Rollin", "Faidherbe–Chaligny", "Reuilly–Diderot", "Montgallet", "Daumesnil", "Michel Bizot", "Porte Dorée", "Porte de Charenton", "Charenton–Écoles", "Créteil–Université", "Créteil–Préfecture"] },
-  "9": { name: "Ligne 9", color: "#D5C900", dark: true, stations: ["Pont de Sèvres", "Billancourt", "Marcel Sembat", "Porte de Saint-Cloud", "Exelmans", "Michel-Ange–Molitor", "Michel-Ange–Auteuil", "Jasmin", "Ranelagh", "La Muette", "Rue de la Pompe", "Trocadéro", "Iéna", "Alma–Marceau", "Franklin D. Roosevelt", "Saint-Philippe-du-Roule", "Miromesnil", "Saint-Augustin", "Havre–Caumartin", "Chaussée d'Antin–La Fayette", "Richelieu–Drouot", "Grands Boulevards", "Bonne Nouvelle", "Strasbourg–Saint-Denis", "République", "Oberkampf", "Saint-Ambroise", "Voltaire", "Charonne", "Rue des Boulets", "Nation", "Buzenval", "Maraîchers", "Porte de Montreuil", "Robespierre", "Croix de Chavaux", "Mairie de Montreuil"] },
-  "10": { name: "Ligne 10", color: "#E3B32A", dark: true, stations: ["Boulogne–Pont de Saint-Cloud", "Boulogne–Jean Jaurès", "Michel-Ange–Molitor", "Michel-Ange–Auteuil", "Chardon-Lagache", "Mirabeau", "Église d'Auteuil", "Javel", "Charles Michels", "Avenue Émile Zola", "La Motte-Picquet–Grenelle", "Ségur", "Duroc", "Vaneau", "Sèvres–Babylone", "Mabillon", "Odéon", "Cluny–La Sorbonne", "Maubert-Mutualité", "Cardinal Lemoine", "Jussieu", "Gare d'Austerlitz"] },
-  "11": { name: "Ligne 11", color: "#8D5E2A", dark: false, stations: ["Châtelet", "Hôtel de Ville", "Rambuteau", "Arts et Métiers", "République", "Goncourt", "Belleville", "Pyrénées", "Jourdain", "Place des Fêtes", "Télégraphe", "Porte des Lilas", "Mairie des Lilas"] },
+  "8": { name: "Ligne 8", color: "#CEADD2", dark: false, stations: line8Stations.map((station) => station.name) },
+  "9": { name: "Ligne 9", color: "#D5C900", dark: true, stations: line9Stations.map((station) => station.name) },
+  "10": { name: "Ligne 10", color: "#E3B32A", dark: true, stations: line10Stations.map((station) => station.name), mapWidth: 1850, mapHeight: 400, startLabel: "BOULOGNE", endLabel: "AUSTERLITZ", terminalLabel: "2 SENS", mobileStationRowCount: 20, mapTitle: "Boucle d'Auteuil · 23 stations", mapDescription: "Les gares par Église d'Auteuil et par Michel-Ange–Molitor desservent des sens différents." },
+  "11": { name: "Ligne 11", color: "#8D5E2A", dark: false, stations: line11Stations.map((station) => station.name) },
   "12": { name: "Ligne 12", color: "#00814F", dark: true, stations: ["Front Populaire", "Porte de la Chapelle", "Marx Dormoy", "Marcadet–Poissonniers", "Jules Joffrin", "Lamarck–Caulaincourt", "Abbesses", "Pigalle", "Saint-Georges", "Notre-Dame-de-Lorette", "Trinité–d'Estienne d'Orves", "Saint-Lazare", "Madeleine", "Concorde", "Assemblée Nationale", "Solférino", "Rue du Bac", "Sèvres–Babylone", "Rennes", "Notre-Dame-des-Champs", "Montparnasse–Bienvenüe", "Falguière", "Pasteur", "Volontaires", "Vaugirard", "Convention", "Porte de Versailles", "Corentin Celton", "Mairie d'Issy"] },
   "13": { name: "Ligne 13", color: "#98D4E2", dark: false, stations: ["Asnières–Gennevilliers Les Courtilles", "Les Agnettes", "Gabriel Péri", "Mairie de Clichy", "Porte de Clichy", "Brochant", "La Fourche", "Place de Clichy", "Liège", "Saint-Lazare", "Miromesnil", "Champs-Élysées–Clemenceau", "Invalides", "Varenne", "Saint-François-Xavier", "Duroc", "Montparnasse–Bienvenüe", "Gaîté", "Pernety", "Plaisance", "Porte de Vanves", "Malakoff–Plateau de Vanves", "Malakoff–Rue Étienne Dolet", "Châtillon–Montrouge"] },
   "14": { name: "Ligne 14", color: "#662483", dark: true, stations: ["Saint-Denis–Pleyel", "Mairie de Saint-Ouen", "Saint-Ouen", "Porte de Clichy", "Pont Cardinet", "Saint-Lazare", "Madeleine", "Pyramides", "Châtelet", "Gare de Lyon", "Bercy", "Cour Saint-Émilion", "Bibliothèque François Mitterrand", "Olympiades", "Maison Blanche", "Kremlin-Bicêtre Hôpital", "Villejuif Institut Gustave Roussy", "L'Haÿ-les-Roses", "Chevilly Trois Communes", "Thiais–Orly", "Aéroport d'Orly"] },
-  "A": { name: "RER A", color: "#E3051C", dark: true, stations: ["La Défense", "Charles de Gaulle–Étoile", "Auber", "Châtelet–Les Halles", "Gare de Lyon", "Nation", "Vincennes", "Val de Fontenay", "Marne-la-Vallée–Chessy"] },
+  "A": { name: "RER A", color: "#E3051C", dark: true, stations: rerAStations.map((station) => station.name), mapWidth: 2580, mapHeight: 420, startLabel: "3 BRANCHES OUEST", endLabel: "2 BRANCHES EST", terminalLabel: "5 TERMINI", mobileAxisX: 180, mobileStationRowCount: 29, mapTitle: "46 gares · 5 branches", mapDescription: "Cergy, Poissy et Saint-Germain-en-Laye à l'ouest ; Boissy-Saint-Léger et Marne-la-Vallée–Chessy à l'est." },
   "B": { name: "RER B", color: "#5291CE", dark: true, stations: ["Aéroport Charles de Gaulle 2", "Aéroport Charles de Gaulle 1", "Parc des Expositions", "Villepinte", "Sevran–Beaudottes", "Aulnay-sous-Bois", "Le Blanc-Mesnil", "Drancy", "Le Bourget", "La Courneuve–Aubervilliers", "La Plaine–Stade de France", "Gare du Nord", "Châtelet–Les Halles", "Saint-Michel–Notre-Dame", "Luxembourg", "Port-Royal", "Denfert-Rochereau", "Cité Universitaire", "Gentilly", "Laplace", "Bourg-la-Reine", "Massy–Palaiseau", "Saint-Rémy-lès-Chevreuse"] },
 };
 
-const NETWORK_MAP_LINE_IDS = ["1", "2", "3", "4", "5", "6", "7"];
-const NETWORK_MAP_STATIONS = { "1": line1Stations, "2": line2Stations, "3": line3Stations, "4": line4Stations, "5": line5Stations, "6": line6Stations, "7": line7Stations };
-const NETWORK_MAP_ROUTE_SEGMENTS = { "7": line7RouteSegments };
+const NETWORK_MAP_LINE_IDS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "A"];
+const NETWORK_MAP_STATIONS = { "1": line1Stations, "2": line2Stations, "3": line3Stations, "4": line4Stations, "5": line5Stations, "6": line6Stations, "7": line7Stations, "8": line8Stations, "9": line9Stations, "10": line10Stations, "11": line11Stations, "A": rerAStations };
+const NETWORK_MAP_ROUTE_SEGMENTS = { "7": line7RouteSegments, "10": line10RouteSegments, "A": rerARouteSegments };
 
 function stationMatchesReport(station, reportStationName) {
   return station.name === reportStationName || station.aliases?.includes(reportStationName);
@@ -1031,6 +1036,8 @@ export default function Vigera() {
     terminalLabel: LINES[id].terminalLabel,
     mobileAxisX: LINES[id].mobileAxisX,
     mobileStationRowCount: LINES[id].mobileStationRowCount,
+    mapTitle: LINES[id].mapTitle,
+    mapDescription: LINES[id].mapDescription,
   }));
 
   function renderSignalementControls(report, onCloseDetails) {
@@ -1247,6 +1254,8 @@ export default function Vigera() {
           terminalLabel={networkMapLine.terminalLabel}
           mobileAxisX={networkMapLine.mobileAxisX}
           mobileStationRowCount={networkMapLine.mobileStationRowCount}
+          mapTitle={networkMapLine.mapTitle}
+          mapDescription={networkMapLine.mapDescription}
             stationCounts={networkStationCounts}
             selectedStationId={selectedNetworkStation?.lineId === networkMapLineId ? selectedNetworkStation.id : null}
             onStationSelect={(station) => setSelectedNetworkStation(station ? { ...station, lineId: networkMapLineId } : null)}
