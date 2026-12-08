@@ -4,6 +4,7 @@ import { supabase } from "./supabaseClient";
 import AdminPanel from "./AdminPanel";
 import NetworkMap from "./NetworkMap";
 import line1Stations from "./data/line1Stations";
+import line2Stations from "./data/line2Stations";
 import { createOfflineQueueDiagnostic, OFFLINE_QUEUE_KEY } from "./offlineQueueDiagnostic";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -30,6 +31,10 @@ const LINES = {
   "A": { name: "RER A", color: "#E3051C", dark: true, stations: ["La Défense", "Charles de Gaulle–Étoile", "Auber", "Châtelet–Les Halles", "Gare de Lyon", "Nation", "Vincennes", "Val de Fontenay", "Marne-la-Vallée–Chessy"] },
   "B": { name: "RER B", color: "#5291CE", dark: true, stations: ["Aéroport Charles de Gaulle 2", "Aéroport Charles de Gaulle 1", "Parc des Expositions", "Villepinte", "Sevran–Beaudottes", "Aulnay-sous-Bois", "Le Blanc-Mesnil", "Drancy", "Le Bourget", "La Courneuve–Aubervilliers", "La Plaine–Stade de France", "Gare du Nord", "Châtelet–Les Halles", "Saint-Michel–Notre-Dame", "Luxembourg", "Port-Royal", "Denfert-Rochereau", "Cité Universitaire", "Gentilly", "Laplace", "Bourg-la-Reine", "Massy–Palaiseau", "Saint-Rémy-lès-Chevreuse"] },
 };
+
+function stationMatchesReport(station, reportStationName) {
+  return station.name === reportStationName || station.aliases?.includes(reportStationName);
+}
 
 const TYPES = {
   vss: { label: "Violences sexistes et sexuelles", short: "VSS", icon: ShieldAlert, color: "#E85D9E" },
@@ -181,6 +186,9 @@ export default function Vigera() {
 
   const [activeLine, setActiveLine] = useState("1");
   const [selectedNetworkStation, setSelectedNetworkStation] = useState(null);
+  const networkMapLineId = activeLine === "2" ? "2" : "1";
+  const networkMapStations = networkMapLineId === "2" ? line2Stations : line1Stations;
+  const networkMapLine = LINES[networkMapLineId];
   const [targetedFeedId, setTargetedFeedId] = useState(null);
   const feedCardRefs = useRef(new Map());
   const todayStr = () => new Date().toLocaleDateString("en-CA"); // format YYYY-MM-DD en heure locale
@@ -501,17 +509,24 @@ export default function Vigera() {
     return filBaseFeed;
   }, [filBaseFeed, filStatusFilter]);
 
-  const line1StationCounts = useMemo(() => Object.fromEntries(
-    line1Stations.map((station) => [
+  const networkStationCounts = useMemo(() => Object.fromEntries(
+    networkMapStations.map((station) => [
       station.id,
-      statusFilteredFeed.filter((s) => s.ligne === "1" && s.station === station.name).length,
+      statusFilteredFeed.filter((s) => s.ligne === networkMapLineId && stationMatchesReport(station, s.station)).length,
     ]),
-  ), [statusFilteredFeed]);
+  ), [statusFilteredFeed, networkMapLineId, networkMapStations]);
 
-  const filFeed = useMemo(() => selectedNetworkStation
-    ? statusFilteredFeed.filter((s) => s.ligne === "1" && s.station === selectedNetworkStation.name)
+  const filFeed = useMemo(() => selectedNetworkStation?.lineId === networkMapLineId
+    ? statusFilteredFeed.filter((s) => s.ligne === selectedNetworkStation.lineId && stationMatchesReport(selectedNetworkStation, s.station))
     : statusFilteredFeed,
-  [statusFilteredFeed, selectedNetworkStation]);
+  [statusFilteredFeed, selectedNetworkStation, networkMapLineId]);
+
+  useEffect(() => {
+    if (selectedNetworkStation && selectedNetworkStation.lineId !== networkMapLineId) {
+      setSelectedNetworkStation(null);
+      setTargetedFeedId(null);
+    }
+  }, [selectedNetworkStation, networkMapLineId]);
 
   useEffect(() => {
     if (!selectedNetworkStation || filFeed.length === 0) {
@@ -1123,9 +1138,14 @@ export default function Vigera() {
           </section>
 
           <NetworkMap
-            stationCounts={line1StationCounts}
-            selectedStationId={selectedNetworkStation?.id ?? null}
-            onStationSelect={setSelectedNetworkStation}
+            key={networkMapLineId}
+            lineId={networkMapLineId}
+            lineName={networkMapLine.name}
+            lineColor={networkMapLine.color}
+            stations={networkMapStations}
+            stationCounts={networkStationCounts}
+            selectedStationId={selectedNetworkStation?.lineId === networkMapLineId ? selectedNetworkStation.id : null}
+            onStationSelect={(station) => setSelectedNetworkStation(station ? { ...station, lineId: networkMapLineId } : null)}
           />
 
           <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: 20 }}>

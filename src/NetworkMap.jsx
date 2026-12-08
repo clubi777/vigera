@@ -7,7 +7,6 @@ const DESKTOP_HEIGHT = 370;
 const MOBILE_WIDTH = 360;
 const MOBILE_ROW_HEIGHT = 68;
 const MOBILE_TOP = 44;
-const MOBILE_HEIGHT = MOBILE_TOP * 2 + MOBILE_ROW_HEIGHT * line1Stations.length;
 const MOBILE_AXIS_X = 48;
 
 function wrapStationName(name, maxLength) {
@@ -28,16 +27,26 @@ function wrapStationName(name, maxLength) {
   return lines;
 }
 
-export default function NetworkMap({ stationCounts = {}, onStationSelect, selectedStationId: selectedStationIdProp }) {
+export default function NetworkMap({
+  lineId = "1",
+  lineName,
+  lineColor = "#FFCE00",
+  stations: stationRecords = line1Stations,
+  stationCounts = {},
+  onStationSelect,
+  selectedStationId: selectedStationIdProp,
+}) {
   const [internalSelectedStationId, setInternalSelectedStationId] = useState(null);
   const isSelectionControlled = selectedStationIdProp !== undefined;
   const selectedStationId = isSelectionControlled ? selectedStationIdProp : internalSelectedStationId;
+  const resolvedLineName = lineName || `Ligne ${lineId}`;
   const [isMobileLayout, setIsMobileLayout] = useState(() =>
     typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches,
   );
-  const selectedStation = line1Stations.find((station) => station.id === selectedStationId) || null;
+  const selectedStation = stationRecords.find((station) => station.id === selectedStationId) || null;
   const width = isMobileLayout ? MOBILE_WIDTH : DESKTOP_WIDTH;
-  const height = isMobileLayout ? MOBILE_HEIGHT : DESKTOP_HEIGHT;
+  const mobileHeight = MOBILE_TOP * 2 + MOBILE_ROW_HEIGHT * stationRecords.length;
+  const height = isMobileLayout ? mobileHeight : DESKTOP_HEIGHT;
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 760px)");
@@ -47,11 +56,11 @@ export default function NetworkMap({ stationCounts = {}, onStationSelect, select
     return () => mediaQuery.removeEventListener("change", updateLayout);
   }, []);
 
-  const stations = useMemo(() => line1Stations.map((station, index) => ({
+  const stations = useMemo(() => stationRecords.map((station, index) => ({
     ...station,
     x: isMobileLayout ? MOBILE_AXIS_X : station.x,
     y: isMobileLayout ? MOBILE_TOP + index * MOBILE_ROW_HEIGHT : station.y,
-  })), [isMobileLayout]);
+  })), [isMobileLayout, stationRecords]);
   const routePath = useMemo(
     () => stations.map((station, index) => `${index === 0 ? "M" : "L"} ${station.x} ${station.y}`).join(" "),
     [stations],
@@ -72,15 +81,22 @@ export default function NetworkMap({ stationCounts = {}, onStationSelect, select
   }
 
   return (
-    <section className={`network-map-test${isMobileLayout ? " is-mobile-layout" : " is-desktop-layout"}`} aria-labelledby="network-map-test-title">
+    <section
+      className={`network-map-test${isMobileLayout ? " is-mobile-layout" : " is-desktop-layout"}`}
+      aria-labelledby="network-map-test-title"
+      style={{
+        "--network-line-color": lineColor,
+        "--network-line-shadow": lineId === "1" ? "rgba(255, 206, 0, .11)" : "rgba(0, 100, 176, .2)",
+      }}
+    >
       <div className="network-map-test-header">
         <div>
-          <div className="network-map-eyebrow">Carte opérationnelle · Ligne 1</div>
-          <h2 id="network-map-test-title" className="disp network-map-title">De La Défense à Château de Vincennes</h2>
+          <div className="network-map-eyebrow">Carte opérationnelle · {resolvedLineName}</div>
+          <h2 id="network-map-test-title" className="disp network-map-title">De {stationRecords[0]?.name} à {stationRecords[stationRecords.length - 1]?.name}</h2>
           <p className="network-map-description">Sélectionnez une station pour filtrer le fil. Les compteurs suivent ses filtres.</p>
         </div>
         <div className="network-map-legend" aria-label="Légende du schéma">
-          <span><i className="network-map-legend-line" aria-hidden="true" /> Ligne 1</span>
+          <span><i className="network-map-legend-line" aria-hidden="true" /> {resolvedLineName}</span>
           <span><i className="network-map-legend-count" aria-hidden="true" /> Signalement(s)</span>
         </div>
       </div>
@@ -88,19 +104,19 @@ export default function NetworkMap({ stationCounts = {}, onStationSelect, select
       <div
         className="network-map-scroll"
         role="region"
-        aria-label={`Schéma ${isMobileLayout ? "vertical" : "horizontal"} interactif de la ligne 1; défilement ${isMobileLayout ? "vertical" : "horizontal"} disponible`}
+        aria-label={`Schéma ${isMobileLayout ? "vertical" : "horizontal"} interactif de ${resolvedLineName}; défilement ${isMobileLayout ? "vertical" : "horizontal"} disponible`}
         tabIndex={0}
       >
         <svg
           className="network-map-svg"
           viewBox={`0 0 ${width} ${height}`}
           role="group"
-          aria-label="Stations de la ligne 1 de La Défense à Château de Vincennes"
+          aria-label={`Stations de ${resolvedLineName} de ${stationRecords[0]?.name} à ${stationRecords[stationRecords.length - 1]?.name}`}
         >
           {isMobileLayout ? (
             <>
               <text className="network-map-endpoint" x={MOBILE_AXIS_X} y="20" textAnchor="middle">DÉPART</text>
-              <text className="network-map-endpoint" x={MOBILE_AXIS_X} y={MOBILE_HEIGHT - 8} textAnchor="middle">TERMINUS</text>
+              <text className="network-map-endpoint" x={MOBILE_AXIS_X} y={mobileHeight - 8} textAnchor="middle">TERMINUS</text>
             </>
           ) : (
             <>
@@ -133,7 +149,7 @@ export default function NetworkMap({ stationCounts = {}, onStationSelect, select
                 role="button"
                 tabIndex={0}
                 aria-pressed={selected}
-                aria-label={`${station.name}, station ${station.order} sur ${line1Stations.length}, ${count} signalement${count === 1 ? "" : "s"}${selected ? ", sélectionnée. Activer pour retirer le filtre" : ". Activer pour filtrer le fil"}`}
+                aria-label={`${station.name}, station ${station.order} sur ${stationRecords.length}, ${count} signalement${count === 1 ? "" : "s"}${selected ? ", sélectionnée. Activer pour retirer le filtre" : ". Activer pour filtrer le fil"}`}
                 onClick={() => selectStation(station)}
                 onKeyDown={(event) => handleStationKeyDown(event, station)}
               >
@@ -186,13 +202,13 @@ export default function NetworkMap({ stationCounts = {}, onStationSelect, select
         {selectedStation ? (
           <>
             <span><strong>{selectedStation.name}</strong> · {selectedCount} signalement{selectedCount === 1 ? "" : "s"}</span>
-            <span className="network-map-station-order">Station {selectedStation.order} / {line1Stations.length}</span>
+            <span className="network-map-station-order">Station {selectedStation.order} / {stationRecords.length}</span>
             <button type="button" className="network-map-clear-selection" onClick={() => selectStation(selectedStation)}>
               Afficher tout le fil
             </button>
           </>
         ) : (
-          <span>Tout le fil est affiché · {line1Stations.length} stations</span>
+          <span>Tout le fil est affiché · {stationRecords.length} stations</span>
         )}
       </div>
     </section>

@@ -66,7 +66,7 @@
 }
 
 .network-map-legend-line {
-  border: 3px solid #FFCE00;
+  border: 3px solid var(--network-line-color, #FFCE00);
   background: var(--canvas);
 }
 
@@ -119,12 +119,12 @@
 }
 
 .network-map-route-shadow {
-  stroke: rgba(255, 206, 0, .11);
+  stroke: var(--network-line-shadow, rgba(255, 206, 0, .11));
   stroke-width: 14;
 }
 
 .network-map-route {
-  stroke: #FFCE00;
+  stroke: var(--network-line-color, #FFCE00);
   stroke-width: 5;
 }
 
@@ -161,7 +161,7 @@
 
 .network-map-stop-marker {
   fill: var(--canvas);
-  stroke: #FFCE00;
+  stroke: var(--network-line-color, #FFCE00);
   stroke-width: 4;
   transition: fill .14s ease, stroke .14s ease, r .14s ease;
 }
