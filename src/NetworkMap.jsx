@@ -88,7 +88,7 @@ export default function NetworkMap({
       aria-label={compact ? `${resolvedLineName} : carte interactive des stations` : undefined}
       style={{
         "--network-line-color": lineColor,
-        "--network-line-shadow": lineId === "1" ? "rgba(255, 206, 0, .11)" : "rgba(0, 100, 176, .2)",
+        "--network-line-shadow": lineId === "1" ? "rgba(255, 206, 0, .11)" : lineId === "3" ? "rgba(159, 152, 37, .2)" : "rgba(0, 100, 176, .2)",
       }}
     >
       {!compact && <div className="network-map-test-header">

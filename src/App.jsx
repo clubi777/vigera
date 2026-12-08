@@ -7,6 +7,7 @@ import NetworkHome from "./NetworkHome";
 import SignalementControls from "./SignalementControls";
 import line1Stations from "./data/line1Stations";
 import line2Stations from "./data/line2Stations";
+import line3Stations from "./data/line3Stations";
 import { createOfflineQueueDiagnostic, OFFLINE_QUEUE_KEY } from "./offlineQueueDiagnostic";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -18,7 +19,7 @@ const FONT_IMPORT = `@import url('https://fonts.googleapis.com/css2?family=Barlo
 const LINES = {
   "1": { name: "Ligne 1", color: "#FFCE00", dark: false, stations: ["La Défense", "Esplanade de la Défense", "Pont de Neuilly", "Les Sablons", "Porte Maillot", "Argentine", "Charles de Gaulle–Étoile", "George V", "Franklin D. Roosevelt", "Champs-Élysées–Clemenceau", "Concorde", "Tuileries", "Palais Royal–Musée du Louvre", "Louvre-Rivoli", "Châtelet", "Hôtel de Ville", "Saint-Paul", "Bastille", "Gare de Lyon", "Reuilly–Diderot", "Nation", "Porte de Vincennes", "Saint-Mandé", "Bérault", "Château de Vincennes"] },
   "2": { name: "Ligne 2", color: "#0064B0", dark: true, stations: ["Porte Dauphine", "Victor Hugo", "Charles de Gaulle–Étoile", "Ternes", "Courcelles", "Monceau", "Villiers", "Rome", "Place de Clichy", "Blanche", "Pigalle", "Anvers", "Barbès–Rochechouart", "La Chapelle", "Stalingrad", "Jaurès", "Colonel Fabien", "Belleville", "Couronnes", "Ménilmontant", "Père Lachaise", "Philippe Auguste", "Alexandre Dumas", "Avron", "Nation"] },
-  "3": { name: "Ligne 3", color: "#9F9825", dark: true, stations: ["Pont de Levallois–Bécon", "Anatole France", "Louise Michel", "Porte de Champerret", "Pereire", "Wagram", "Malesherbes", "Courcelles", "Villiers", "Europe", "Saint-Lazare", "Havre–Caumartin", "Opéra", "Quatre-Septembre", "Bourse", "Sentier", "Réaumur–Sébastopol", "Arts et Métiers", "République", "Temple", "Rue Saint-Maur", "Parmentier", "Rue des Boulets", "Nation", "Porte de Bagnolet", "Gallieni"] },
+  "3": { name: "Ligne 3", color: "#9F9825", dark: true, stations: line3Stations.map((station) => station.name) },
   "4": { name: "Ligne 4", color: "#C04191", dark: false, stations: ["Porte de Clignancourt", "Simplon", "Marcadet–Poissonniers", "Château Rouge", "Barbès–Rochechouart", "Gare du Nord", "Gare de l'Est", "Château d'Eau", "Strasbourg–Saint-Denis", "Réaumur–Sébastopol", "Étienne Marcel", "Les Halles", "Châtelet", "Cité", "Saint-Michel", "Odéon", "Saint-Germain-des-Prés", "Saint-Sulpice", "Saint-Placide", "Montparnasse–Bienvenüe", "Vavin", "Raspail", "Denfert-Rochereau", "Mouton-Duvernet", "Alésia", "Porte d'Orléans", "Mairie de Montrouge", "Barbara", "Bagneux–Lucie Aubrac"] },
   "5": { name: "Ligne 5", color: "#F28E42", dark: false, stations: ["Bobigny–Pablo Picasso", "Bobigny–Pantin–Raymond Queneau", "Église de Pantin", "Hoche", "Porte de Pantin", "Ourcq", "Laumière", "Jaurès", "Stalingrad", "Gare du Nord", "Gare de l'Est", "Jacques Bonsergent", "République", "Oberkampf", "Richard-Lenoir", "Bréguet–Sabin", "Bastille", "Quai de la Rapée", "Gare d'Austerlitz", "Saint-Marcel", "Campo-Formio", "Place d'Italie"] },
   "6": { name: "Ligne 6", color: "#83C491", dark: false, stations: ["Charles de Gaulle–Étoile", "Kléber", "Boissière", "Trocadéro", "Passy", "Bir-Hakeim", "Dupleix", "La Motte-Picquet–Grenelle", "Cambronne", "Sèvres–Lecourbe", "Pasteur", "Montparnasse–Bienvenüe", "Edgar Quinet", "Raspail", "Denfert-Rochereau", "Saint-Jacques", "Glacière", "Corvisart", "Place d'Italie", "Nationale", "Chevaleret", "Quai de la Gare", "Bercy", "Dugommier", "Daumesnil", "Bel-Air", "Picpus", "Nation"] },
@@ -33,6 +34,9 @@ const LINES = {
   "A": { name: "RER A", color: "#E3051C", dark: true, stations: ["La Défense", "Charles de Gaulle–Étoile", "Auber", "Châtelet–Les Halles", "Gare de Lyon", "Nation", "Vincennes", "Val de Fontenay", "Marne-la-Vallée–Chessy"] },
   "B": { name: "RER B", color: "#5291CE", dark: true, stations: ["Aéroport Charles de Gaulle 2", "Aéroport Charles de Gaulle 1", "Parc des Expositions", "Villepinte", "Sevran–Beaudottes", "Aulnay-sous-Bois", "Le Blanc-Mesnil", "Drancy", "Le Bourget", "La Courneuve–Aubervilliers", "La Plaine–Stade de France", "Gare du Nord", "Châtelet–Les Halles", "Saint-Michel–Notre-Dame", "Luxembourg", "Port-Royal", "Denfert-Rochereau", "Cité Universitaire", "Gentilly", "Laplace", "Bourg-la-Reine", "Massy–Palaiseau", "Saint-Rémy-lès-Chevreuse"] },
 };
+
+const NETWORK_MAP_LINE_IDS = ["1", "2", "3"];
+const NETWORK_MAP_STATIONS = { "1": line1Stations, "2": line2Stations, "3": line3Stations };
 
 function stationMatchesReport(station, reportStationName) {
   return station.name === reportStationName || station.aliases?.includes(reportStationName);
@@ -190,7 +194,7 @@ export default function Vigera() {
   const [selectedMapLineId, setSelectedMapLineId] = useState("1");
   const [selectedNetworkStation, setSelectedNetworkStation] = useState(null);
   const networkMapLineId = selectedMapLineId;
-  const networkMapStations = networkMapLineId === "2" ? line2Stations : line1Stations;
+  const networkMapStations = NETWORK_MAP_STATIONS[networkMapLineId] || line1Stations;
   const networkMapLine = LINES[networkMapLineId];
   const [targetedFeedId, setTargetedFeedId] = useState(null);
   const feedCardRefs = useRef(new Map());
@@ -368,7 +372,7 @@ export default function Vigera() {
       setProfile(data || null);
       if (data?.role === "agent_station" && data.ligne_affectee) {
         setActiveLine(data.ligne_affectee);
-        setSelectedMapLineId(data.ligne_affectee === "2" ? "2" : "1");
+        setSelectedMapLineId(NETWORK_MAP_LINE_IDS.includes(data.ligne_affectee) ? data.ligne_affectee : "1");
       }
     });
   }, [session]);
@@ -1009,11 +1013,11 @@ export default function Vigera() {
 
   const networkHomeEnabled = ["agent_gpsr_civil", "operateur_video", "admin"].includes(profile?.role);
   const homeLines = Object.entries(LINES).map(([id, line]) => ({ id, name: line.name, color: line.color, dark: line.dark }));
-  const homeMapLines = ["1", "2"].map((id) => ({
+  const homeMapLines = NETWORK_MAP_LINE_IDS.map((id) => ({
     id,
     name: LINES[id].name,
     color: LINES[id].color,
-    stations: id === "1" ? line1Stations : line2Stations,
+    stations: NETWORK_MAP_STATIONS[id],
   }));
 
   function renderSignalementControls(report, onCloseDetails) {
@@ -1051,7 +1055,7 @@ export default function Vigera() {
 
   function openDetailedLineView(lineId, station) {
     setSelectedMapLineId(lineId);
-    const records = lineId === "2" ? line2Stations : line1Stations;
+    const records = NETWORK_MAP_STATIONS[lineId] || line1Stations;
     const matchedStation = station ? records.find((item) => item.id === station.id) : null;
     setSelectedNetworkStation(matchedStation ? { ...matchedStation, lineId } : null);
     setTab("carte");
@@ -1169,14 +1173,14 @@ export default function Vigera() {
             <div className="line-selector" style={{ display: "flex", gap: 4, padding: "14px 20px 0", flexWrap: "wrap" }}>
               {Object.entries(LINES).map(([id, l]) => (
                 <button key={id} onClick={() => {
-                  if (id === "1" || id === "2") {
+                  if (NETWORK_MAP_LINE_IDS.includes(id)) {
                     setSelectedMapLineId(id);
                     setSelectedNetworkStation(null);
                   } else {
                     setActiveLine(id);
                   }
-                }} aria-pressed={id === "1" || id === "2" ? selectedMapLineId === id : activeLine === id} className="mono line-selector-button" style={{
-                  width: 28, height: 28, borderRadius: "50%", border: (id === "1" || id === "2" ? selectedMapLineId === id : activeLine === id) ? "2px solid var(--accent)" : "2px solid transparent",
+                }} aria-pressed={NETWORK_MAP_LINE_IDS.includes(id) ? selectedMapLineId === id : activeLine === id} className="mono line-selector-button" style={{
+                  width: 28, height: 28, borderRadius: "50%", border: (NETWORK_MAP_LINE_IDS.includes(id) ? selectedMapLineId === id : activeLine === id) ? "2px solid var(--accent)" : "2px solid transparent",
                   background: l.color, color: l.dark ? "#fff" : "var(--canvas)", fontWeight: 700, fontSize: 12, cursor: "pointer",
                 }}>{id}</button>
               ))}
