@@ -144,7 +144,7 @@ export default function AdminPanel({
                 <>
                   <div className="offline-diagnostic-counts" aria-live="polite">
                     <div><span>En attente</span><strong>{offlineDiagnosticData.pendingCount}</strong></div>
-                    <div><span>Anciennes catégories</span><strong>{offlineDiagnosticData.legacyCount}</strong></div>
+                    <div><span>Catégories non reconnues</span><strong>{offlineDiagnosticData.unrecognizedCount}</strong></div>
                     <div><span>Origine</span><strong className="offline-diagnostic-origin">{offlineDiagnosticData.origin || "—"}</strong></div>
                   </div>
                   {offlineDiagnosticData.entries.length === 0 ? (
@@ -158,7 +158,7 @@ export default function AdminPanel({
                         <div className="offline-diagnostic-row" role="row" key={`${entry.localId || "sans-id"}-${index}`}>
                           <span className="offline-diagnostic-id">{entry.localId || "Identifiant indisponible"}</span>
                           <span>{entry.categoryLabel} <span className="offline-diagnostic-category-id">({entry.categoryId})</span></span>
-                          <span className={entry.legacy ? "offline-diagnostic-legacy" : "offline-diagnostic-current"}>{entry.legacy ? "Ancienne catégorie" : "Catégorie actuelle"}</span>
+                          <span className={entry.recognized ? "offline-diagnostic-current" : "offline-diagnostic-unrecognized"}>{entry.recognized ? "Catégorie reconnue" : "Catégorie non reconnue"}</span>
                         </div>
                       ))}
                     </div>

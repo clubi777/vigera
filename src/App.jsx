@@ -38,16 +38,9 @@ const TYPES = {
   autre: { label: "Autre", short: "AUTRE", icon: MoreHorizontal, color: "#93AEB0" },
 };
 
-// Identifiants historiques conservés pour afficher et filtrer les signalements déjà enregistrés.
-// Ils ne sont jamais proposés lors de la création d'un nouveau signalement.
-const LEGACY_TYPES = {
-  attouchement: { label: "Historique — Attouchement (ancienne catégorie)", short: "HIST. ATT.", icon: AlertTriangle, color: "#B47A96", historical: true },
-  agression: { label: "Historique — Agression (ancienne catégorie)", short: "HIST. AGR.", icon: Swords, color: "#B77A7E", historical: true },
-};
-const ALL_TYPES = { ...TYPES, ...LEGACY_TYPES };
-const getTypeInfo = (type) => ALL_TYPES[type] || {
-  label: `Historique — catégorie inconnue (${type || "sans type"})`,
-  short: "HIST.", icon: AlertTriangle, color: "#849B9D", historical: true,
+const getTypeInfo = (type) => TYPES[type] || {
+  label: "Catégorie non reconnue",
+  short: "?", icon: AlertTriangle, color: "#849B9D",
 };
 
 // Pictogramme distinct par statut (forme + couleur), en plus du texte —
@@ -531,8 +524,8 @@ export default function Vigera() {
   }, [signalements, searchStart, searchEnd, searchType, searchLine]);
 
   const searchBreakdown = useMemo(() => {
-    const counts = Object.fromEntries(Object.keys(ALL_TYPES).map((type) => [type, 0]));
-    searchResults.forEach((s) => { counts[s.type] = (counts[s.type] || 0) + 1; });
+    const counts = Object.fromEntries(Object.keys(TYPES).map((type) => [type, 0]));
+    searchResults.forEach((s) => { if (Object.hasOwn(counts, s.type)) counts[s.type] += 1; });
     return counts;
   }, [searchResults]);
 
@@ -585,7 +578,7 @@ export default function Vigera() {
       setFormError("L’envoi de signalements est suspendu pendant le diagnostic de la file hors ligne.");
       return;
     }
-    if (!form.type || (!editingId && !TYPES[form.type])) {
+    if (!TYPES[form.type]) {
       setFormError("Merci de choisir une catégorie parmi les catégories disponibles.");
       return;
     }
@@ -1111,7 +1104,7 @@ export default function Vigera() {
 
               <div className={`legend-body${showLegend ? "" : " collapsed"}`} style={{ background: "var(--canvas)", border: "1px solid var(--border-color)", borderRadius: 8, padding: "12px 14px", marginBottom: 20 }}>
                 <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-                    {Object.entries(ALL_TYPES).map(([k, v]) => (
+                    {Object.entries(TYPES).map(([k, v]) => (
                       <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-subtle)" }}>
                         <div style={{ width: 10, height: 10, borderRadius: "50%", background: v.color }} /> {v.short} — {v.label}
                       </div>
@@ -1202,7 +1195,7 @@ export default function Vigera() {
                 </div>
                 <select value={filTypeFilter} onChange={(e) => setFilTypeFilter(e.target.value)} style={{ background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: "7px 8px", fontSize: 12 }}>
                   <option value="tous" style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>Tous les types</option>
-                  {Object.entries(ALL_TYPES).map(([k, v]) => <option key={k} value={k} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{v.label}</option>)}
+                  {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{v.label}</option>)}
                 </select>
               </div>
 
@@ -1357,7 +1350,7 @@ export default function Vigera() {
                 <label style={{ fontSize: 11, color: "var(--text-subtle)", display: "block", marginBottom: 4 }}>Type</label>
                 <select value={searchType} onChange={(e) => setSearchType(e.target.value)} style={{ background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: "8px 10px", colorScheme: "dark" }}>
                   <option value="all" style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>Tous types</option>
-                  {Object.entries(ALL_TYPES).map(([k, v]) => <option key={k} value={k} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{v.label}</option>)}
+                  {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k} style={{ color: "var(--canvas)", background: "var(--surface-card)" }}>{v.label}</option>)}
                 </select>
               </div>
               <div>
@@ -1589,14 +1582,9 @@ export default function Vigera() {
                 </button>
               );})}
             </div>
-            {editingId && !TYPES[form.type] && (
-              <div className="legacy-type-notice" role="status">
-                Catégorie historique conservée : <strong>{getTypeInfo(form.type).label}</strong>. Choisissez une nouvelle catégorie uniquement si une requalification est intentionnelle.
-              </div>
-            )}
-            {!form.type && !editingId && (
-              <div className="legacy-type-notice" role="status">
-                Ce doublon provient d'une catégorie historique. Sélectionnez une catégorie actuelle pour le nouveau signalement.
+            {!TYPES[form.type] && (
+              <div className="category-selection-notice" role="status">
+                Sélectionnez une catégorie proposée avant d’enregistrer ce signalement.
               </div>
             )}
 

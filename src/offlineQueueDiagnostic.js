@@ -7,11 +7,8 @@ const CATEGORY_LABELS = {
   vente: "Vente illégale de titres",
   camera_obstruee: "Caméra obstruée",
   autre: "Autre",
-  attouchement: "Historique — Attouchement (ancienne catégorie)",
-  agression: "Historique — Agression (ancienne catégorie)",
 };
 
-const LEGACY_CATEGORIES = new Set(["attouchement", "agression"]);
 const KNOWN_CATEGORIES = new Set(Object.keys(CATEGORY_LABELS));
 
 function safeLocalId(value) {
@@ -25,12 +22,13 @@ export function createOfflineQueueDiagnostic(queue, { origin = "", generatedAt =
 
   const entries = queue.map((item) => {
     const rawCategory = item && typeof item === "object" && typeof item.type === "string" ? item.type : "";
-    const categoryId = KNOWN_CATEGORIES.has(rawCategory) ? rawCategory : "inconnue";
+    const recognized = KNOWN_CATEGORIES.has(rawCategory);
+    const categoryId = recognized ? rawCategory : "inconnue";
     return {
       localId: safeLocalId(item && typeof item === "object" ? item._localId : null),
       categoryId,
-      categoryLabel: CATEGORY_LABELS[categoryId] || "Catégorie inconnue",
-      legacy: LEGACY_CATEGORIES.has(categoryId),
+      categoryLabel: CATEGORY_LABELS[categoryId] || "Catégorie non reconnue",
+      recognized,
     };
   });
 
@@ -44,7 +42,7 @@ export function createOfflineQueueDiagnostic(queue, { origin = "", generatedAt =
     generatedAt,
     origin,
     pendingCount: entries.length,
-    legacyCount: entries.filter((entry) => entry.legacy).length,
+    unrecognizedCount: entries.filter((entry) => !entry.recognized).length,
     countsByCategory,
     entries,
   };
