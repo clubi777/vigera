@@ -294,6 +294,14 @@ export default function NetworkHome({
               lineName={mapLine.name}
               lineColor={mapLine.color}
               stations={mapStations}
+              routeSegments={mapLine.routeSegments}
+              desktopWidth={mapLine.desktopWidth}
+              desktopHeight={mapLine.desktopHeight}
+              startLabel={mapLine.startLabel}
+              endLabel={mapLine.endLabel}
+              terminalLabel={mapLine.terminalLabel}
+              mobileAxisX={mapLine.mobileAxisX}
+              mobileStationRowCount={mapLine.mobileStationRowCount}
               stationCounts={stationCounts}
               selectedStationId={selectedStation?.lineId === mapLineId ? selectedStation.id : null}
               onStationSelect={(station) => setSelectedStation(station ? { ...station, lineId: mapLineId } : null)}

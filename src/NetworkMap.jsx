@@ -36,6 +36,14 @@ export default function NetworkMap({
   onStationSelect,
   selectedStationId: selectedStationIdProp,
   compact = false,
+  routeSegments,
+  desktopWidth = DESKTOP_WIDTH,
+  desktopHeight = DESKTOP_HEIGHT,
+  startLabel = "OUEST",
+  endLabel = "EST",
+  terminalLabel = "TERMINUS",
+  mobileAxisX = MOBILE_AXIS_X,
+  mobileStationRowCount,
 }) {
   const [internalSelectedStationId, setInternalSelectedStationId] = useState(null);
   const isSelectionControlled = selectedStationIdProp !== undefined;
@@ -45,9 +53,9 @@ export default function NetworkMap({
     typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches,
   );
   const selectedStation = stationRecords.find((station) => station.id === selectedStationId) || null;
-  const width = isMobileLayout ? MOBILE_WIDTH : DESKTOP_WIDTH;
-  const mobileHeight = MOBILE_TOP * 2 + MOBILE_ROW_HEIGHT * stationRecords.length;
-  const height = isMobileLayout ? mobileHeight : DESKTOP_HEIGHT;
+  const width = isMobileLayout ? MOBILE_WIDTH : desktopWidth;
+  const mobileHeight = MOBILE_TOP * 2 + MOBILE_ROW_HEIGHT * (mobileStationRowCount ?? stationRecords.length);
+  const height = isMobileLayout ? mobileHeight : desktopHeight;
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 760px)");
@@ -59,13 +67,17 @@ export default function NetworkMap({
 
   const stations = useMemo(() => stationRecords.map((station, index) => ({
     ...station,
-    x: isMobileLayout ? MOBILE_AXIS_X : station.x,
-    y: isMobileLayout ? MOBILE_TOP + index * MOBILE_ROW_HEIGHT : station.y,
+    x: isMobileLayout ? (station.mobileX ?? MOBILE_AXIS_X) : station.x,
+    y: isMobileLayout ? (station.mobileY ?? MOBILE_TOP + index * MOBILE_ROW_HEIGHT) : station.y,
   })), [isMobileLayout, stationRecords]);
-  const routePath = useMemo(
-    () => stations.map((station, index) => `${index === 0 ? "M" : "L"} ${station.x} ${station.y}`).join(" "),
-    [stations],
-  );
+  const routeStationById = useMemo(() => new Map(stations.map((station) => [station.id, station])), [stations]);
+  const renderedRouteSegments = useMemo(() => routeSegments?.length ? routeSegments : [stationRecords.map((station) => station.id)], [routeSegments, stationRecords]);
+  const routePaths = useMemo(() => renderedRouteSegments.map((segment) => (
+    segment.map((stationId, index) => {
+      const station = routeStationById.get(stationId);
+      return station ? `${index === 0 ? "M" : "L"} ${station.x} ${station.y}` : "";
+    }).filter(Boolean).join(" ")
+  )).filter(Boolean), [renderedRouteSegments, routeStationById]);
   const selectedCount = selectedStation ? Number(stationCounts[selectedStation.id]) || 0 : 0;
 
   function selectStation(station) {
@@ -88,7 +100,7 @@ export default function NetworkMap({
       aria-label={compact ? `${resolvedLineName} : carte interactive des stations` : undefined}
       style={{
         "--network-line-color": lineColor,
-        "--network-line-shadow": lineId === "1" ? "rgba(255, 206, 0, .11)" : lineId === "3" ? "rgba(159, 152, 37, .2)" : "rgba(0, 100, 176, .2)",
+        "--network-line-shadow": lineId === "1" ? "rgba(255, 206, 0, .11)" : lineId === "2" ? "rgba(0, 100, 176, .2)" : lineId === "3" ? "rgba(159, 152, 37, .2)" : `color-mix(in srgb, ${lineColor} 22%, transparent)`,
       }}
     >
       {!compact && <div className="network-map-test-header">
@@ -112,36 +124,42 @@ export default function NetworkMap({
         <svg
           className="network-map-svg"
           viewBox={`0 0 ${width} ${height}`}
+          style={isMobileLayout ? { width: "100%", minWidth: 0 } : desktopWidth !== DESKTOP_WIDTH ? { width: `${desktopWidth}px`, minWidth: `${desktopWidth}px` } : undefined}
           role="group"
           aria-label={`Stations de ${resolvedLineName} de ${stationRecords[0]?.name} à ${stationRecords[stationRecords.length - 1]?.name}`}
         >
           {isMobileLayout ? (
             <>
-              <text className="network-map-endpoint" x={MOBILE_AXIS_X} y="20" textAnchor="middle">DÉPART</text>
-              <text className="network-map-endpoint" x={MOBILE_AXIS_X} y={mobileHeight - 8} textAnchor="middle">TERMINUS</text>
+              <text className="network-map-endpoint" x={mobileAxisX} y="20" textAnchor="middle">DÉPART</text>
+              <text className="network-map-endpoint" x={mobileAxisX} y={mobileHeight - 8} textAnchor="middle">{terminalLabel}</text>
             </>
           ) : (
             <>
-              <text className="network-map-endpoint" x="24" y="28">OUEST</text>
-              <text className="network-map-endpoint" x={DESKTOP_WIDTH - 24} y="28" textAnchor="end">EST</text>
+              <text className="network-map-endpoint" x="24" y="28">{startLabel}</text>
+              <text className="network-map-endpoint" x={desktopWidth - 24} y="28" textAnchor="end">{endLabel}</text>
             </>
           )}
-          <path className="network-map-route-shadow" d={routePath} />
-          <path className="network-map-route" d={routePath} />
+          {routePaths.map((routePath, index) => (
+            <g key={`route-${index}`} aria-hidden="true">
+              <path className="network-map-route-shadow" d={routePath} />
+              <path className="network-map-route" d={routePath} />
+            </g>
+          ))}
 
           {stations.map((station, index) => {
             const count = Number(stationCounts[station.id]) || 0;
             const selected = station.id === selectedStationId;
             const labelAbove = index % 2 === 0;
-            const labelLines = wrapStationName(station.name, isMobileLayout ? 32 : 14);
-            const labelX = isMobileLayout ? station.x + 42 : station.x;
+            const labelLines = wrapStationName(station.name, isMobileLayout ? (station.mobileLabelMaxLength || 32) : 14);
+            const mobileLabelLeft = station.mobileLabelSide === "left";
+            const labelX = isMobileLayout ? station.x + (mobileLabelLeft ? -42 : 42) : station.x;
             const labelY = isMobileLayout
               ? station.y + 4 - ((labelLines.length - 1) * 6)
               : labelAbove
                 ? Math.max(48, station.y - 72)
-                : Math.min(DESKTOP_HEIGHT - 30 - (labelLines.length - 1) * 13, station.y + 79);
+                : Math.min(desktopHeight - 30 - (labelLines.length - 1) * 13, station.y + 79);
             const connectorEnd = isMobileLayout
-              ? { x: station.x + 29, y: station.y }
+              ? { x: station.x + (mobileLabelLeft ? -29 : 29), y: station.y }
               : { x: station.x, y: labelAbove ? labelY + labelLines.length * 13 + 3 : labelY - 15 };
 
             return (
@@ -159,15 +177,15 @@ export default function NetworkMap({
                 {isMobileLayout && (
                   <rect
                     className="network-map-stop-row-hit"
-                    x="20"
+                    x={station.mobileHitX ?? 20}
                     y={station.y - 34}
-                    width={MOBILE_WIDTH - 40}
+                    width={station.mobileHitWidth ?? MOBILE_WIDTH - 40}
                     height="68"
                   />
                 )}
                 <line
                   className={`network-map-label-leader${isMobileLayout ? " is-horizontal" : ""}`}
-                  x1={isMobileLayout ? station.x + 16 : station.x}
+                  x1={isMobileLayout ? station.x + (mobileLabelLeft ? -16 : 16) : station.x}
                   y1={isMobileLayout ? station.y : station.y + (labelAbove ? -16 : 16)}
                   x2={connectorEnd.x}
                   y2={connectorEnd.y}
@@ -176,7 +194,7 @@ export default function NetworkMap({
                   className="network-map-station-label"
                   x={labelX}
                   y={labelY}
-                  textAnchor={isMobileLayout ? "start" : "middle"}
+                  textAnchor={isMobileLayout ? (mobileLabelLeft ? "end" : "start") : "middle"}
                 >
                   {labelLines.map((line, lineIndex) => (
                     <tspan key={`${station.id}-${lineIndex}`} x={labelX} dy={lineIndex === 0 ? 0 : isMobileLayout ? 13 : 13}>{line}</tspan>
