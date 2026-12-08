@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, CalendarDays, ChevronDown, Clock3, Search, X } from "lucide-react";
-import NetworkMap from "./NetworkMap";
 import "./NetworkHome.css";
 
 const PAGE_SIZE = 50;
@@ -14,10 +13,6 @@ function normalizeText(value) {
     .replace(/[’‘']/g, " ")
     .replace(/\s+/g, " ")
     .toLocaleLowerCase("fr-FR");
-}
-
-function stationMatches(station, reportStation) {
-  return station.name === reportStation || station.aliases?.includes(reportStation);
 }
 
 function dateStart(value) {
@@ -56,22 +51,17 @@ function formatDateTime(value) {
 export default function NetworkHome({
   reports = [],
   lines = [],
-  mapLines = [],
+  mapLineIds = [],
   types = {},
   statuses = {},
   onOpenLineView,
   renderReportControls,
 }) {
   const [filters, setFilters] = useState({ query: "", line: "all", type: "all", status: "all", period: "24h", startDate: "", endDate: "" });
-  const [mapLineId, setMapLineId] = useState("1");
-  const [selectedStation, setSelectedStation] = useState(null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [detailsReportId, setDetailsReportId] = useState(null);
   const detailsCloseRef = useRef(null);
   const detailsReport = reports.find((report) => report.id === detailsReportId) || null;
-
-  const mapLine = mapLines.find((item) => item.id === mapLineId) || mapLines[0];
-  const mapStations = mapLine?.stations || [];
 
   const filteredReports = useMemo(() => {
     const query = normalizeText(filters.query.trim());
@@ -101,23 +91,9 @@ export default function NetworkHome({
     return matching.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }, [reports, filters, lines, types]);
 
-  const stationFilteredReports = useMemo(() => {
-    if (!selectedStation) return filteredReports;
-    return filteredReports.filter((report) => (
-      report.ligne === selectedStation.lineId && stationMatches(selectedStation, report.station)
-    ));
-  }, [filteredReports, selectedStation]);
-
-  const stationCounts = useMemo(() => Object.fromEntries(
-    mapStations.map((station) => [
-      station.id,
-      filteredReports.filter((report) => report.ligne === mapLineId && stationMatches(station, report.station)).length,
-    ]),
-  ), [filteredReports, mapLineId, mapStations]);
-
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [filters, selectedStation]);
+  }, [filters]);
 
   useEffect(() => {
     if (!detailsReport) return undefined;
@@ -129,8 +105,8 @@ export default function NetworkHome({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [detailsReport]);
 
-  const newCount = stationFilteredReports.filter((report) => report.statut === "nouveau").length;
-  const visibleReports = stationFilteredReports.slice(0, visibleCount);
+  const newCount = filteredReports.filter((report) => report.statut === "nouveau").length;
+  const visibleReports = filteredReports.slice(0, visibleCount);
 
   function updateFilter(key, value) {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -138,7 +114,6 @@ export default function NetworkHome({
 
   function clearFilters() {
     setFilters({ query: "", line: "all", type: "all", status: "all", period: "24h", startDate: "", endDate: "" });
-    setSelectedStation(null);
   }
 
   return (
@@ -206,28 +181,27 @@ export default function NetworkHome({
         )}
 
         <div className="network-home-filter-footer">
-          <span className="network-home-result-summary" aria-live="polite">
-            <strong>{stationFilteredReports.length}</strong> résultat{stationFilteredReports.length === 1 ? "" : "s"}
-            <span>·</span>
-            <strong>{newCount}</strong> nouveau{newCount === 1 ? "" : "x"}
-          </span>
+          {mapLineIds.includes(filters.line) && onOpenLineView && (
+            <button type="button" className="network-home-open-line" onClick={() => onOpenLineView(filters.line, null)}>
+              Ouvrir la vue détaillée de {lines.find((line) => line.id === filters.line)?.name || `la ligne ${filters.line}`} <ChevronDown size={14} aria-hidden="true" />
+            </button>
+          )}
           <button type="button" className="network-home-clear" onClick={clearFilters}>Effacer les filtres</button>
         </div>
       </section>
-
-      {selectedStation && (
-        <div className="network-home-station-filter" role="status">
-          <span>Station sélectionnée : <strong>{selectedStation.name}</strong> · Ligne {selectedStation.lineId}</span>
-          <button type="button" onClick={() => setSelectedStation(null)}>Retirer <X size={13} /></button>
-        </div>
-      )}
 
       <div className="network-home-layout">
         <section className="network-home-feed" aria-labelledby="network-home-feed-title">
           <div className="network-home-feed-heading">
             <div>
-              <h2 id="network-home-feed-title"><Activity size={17} /> Signalements</h2>
-              <p>Du plus récent au plus ancien · selon les filtres actifs</p>
+              <h2 id="network-home-feed-title"><Activity size={17} /> Signalements du réseau</h2>
+              <p className="network-home-feed-summary" aria-live="polite">
+                <strong>{filteredReports.length}</strong> résultat{filteredReports.length === 1 ? "" : "s"}
+                <span>·</span>
+                <strong>{newCount}</strong> nouveau{newCount === 1 ? "" : "x"}
+                <span>·</span>
+                <span>Du plus récent au plus ancien · selon les filtres actifs</span>
+              </p>
             </div>
           </div>
 
@@ -265,58 +239,12 @@ export default function NetworkHome({
             </div>
           )}
 
-          {stationFilteredReports.length > visibleCount && (
+          {filteredReports.length > visibleCount && (
             <button type="button" className="network-home-load-more" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
               Afficher 50 signalements supplémentaires
             </button>
           )}
         </section>
-
-        <aside className="network-home-map-panel" aria-label="Carte interactive de ligne">
-          <div className="network-home-map-heading">
-            <div>
-              <span className="network-home-eyebrow">Explorer une ligne</span>
-              <h2>Carte interactive</h2>
-            </div>
-            <div className="network-home-map-lines" role="group" aria-label="Choisir la ligne affichée sur la carte">
-              {mapLines.map((line) => (
-                <button key={line.id} type="button" aria-pressed={mapLineId === line.id} onClick={() => { setMapLineId(line.id); setSelectedStation(null); }}>
-                  <i style={{ background: line.color }} aria-hidden="true" />{line.id}
-                </button>
-              ))}
-            </div>
-          </div>
-          {mapLine && (
-            <NetworkMap
-              key={`network-home-${mapLineId}`}
-              compact
-              lineId={mapLine.id}
-              lineName={mapLine.name}
-              lineColor={mapLine.color}
-              stations={mapStations}
-              routeSegments={mapLine.routeSegments}
-              desktopWidth={mapLine.desktopWidth}
-              desktopHeight={mapLine.desktopHeight}
-              startLabel={mapLine.startLabel}
-              endLabel={mapLine.endLabel}
-              terminalLabel={mapLine.terminalLabel}
-              mobileAxisX={mapLine.mobileAxisX}
-              mobileStationRowCount={mapLine.mobileStationRowCount}
-              mobileStartLabel={mapLine.mobileStartLabel}
-              mobileRoutePaths={mapLine.mobileRoutePaths}
-              mapTitle={mapLine.mapTitle}
-              mapDescription={mapLine.mapDescription}
-              stationCounts={stationCounts}
-              selectedStationId={selectedStation?.lineId === mapLineId ? selectedStation.id : null}
-              onStationSelect={(station) => setSelectedStation(station ? { ...station, lineId: mapLineId } : null)}
-            />
-          )}
-          {onOpenLineView && (
-            <button type="button" className="network-home-open-line" onClick={() => onOpenLineView(mapLineId, selectedStation)}>
-              Ouvrir la vue détaillée de la ligne <ChevronDown size={14} aria-hidden="true" />
-            </button>
-          )}
-        </aside>
       </div>
 
       {detailsReport && (() => {

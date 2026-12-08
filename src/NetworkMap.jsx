@@ -46,6 +46,7 @@ export default function NetworkMap({
   mobileAxisX = MOBILE_AXIS_X,
   mobileStationRowCount,
   mobileRoutePaths,
+  mobileRouteLabels = [],
   mapTitle,
   mapDescription,
 }) {
@@ -139,6 +140,9 @@ export default function NetworkMap({
             <>
               <text className="network-map-endpoint" x={mobileAxisX} y="20" textAnchor="middle">{mobileStartLabel || "DÉPART"}</text>
               <text className="network-map-endpoint" x={mobileAxisX} y={mobileHeight - 8} textAnchor="middle">{terminalLabel}</text>
+              {mobileRouteLabels.map((label) => (
+                <text key={label.text} className="network-map-endpoint" x={label.x} y={label.y} textAnchor={label.anchor || "start"}>{label.text}</text>
+              ))}
             </>
           ) : (
             <>
