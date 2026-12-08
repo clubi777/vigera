@@ -2,6 +2,8 @@ import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { AlertTriangle, AlertCircle, Ticket, Users, Clock, MapPin, X, ChevronRight, Activity, LogIn, ShieldCheck, Swords, MoreHorizontal, FileDown, Copy, WifiOff, Trash2, Phone, Search, Navigation, Pencil, CameraOff, ShieldAlert } from "lucide-react";
 import { supabase } from "./supabaseClient";
 import AdminPanel from "./AdminPanel";
+import NetworkMap from "./NetworkMap";
+import line1Stations from "./data/line1Stations";
 import { createOfflineQueueDiagnostic, OFFLINE_QUEUE_KEY } from "./offlineQueueDiagnostic";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -506,6 +508,10 @@ export default function Vigera() {
     });
     return counts;
   }, [last24h]);
+
+  const line1StationCounts = useMemo(() => Object.fromEntries(
+    line1Stations.map((station) => [station.id, liveStationCounts[`1__${station.name}`] || 0]),
+  ), [liveStationCounts]);
 
   // ---- Statistiques : scope piloté par le filtre (par défaut : aujourd'hui 00h–24h) ----
   const searchResults = useMemo(() => {
@@ -1089,6 +1095,8 @@ export default function Vigera() {
               ))}
             </div>
           </section>
+
+          <NetworkMap stationCounts={line1StationCounts} />
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: 20, padding: 20 }}>
             {/* Plan vertical de la ligne */}
