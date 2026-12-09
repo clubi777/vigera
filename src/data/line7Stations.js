@@ -57,7 +57,7 @@ const branchCoordinates = (records, yValues) => records.map((_, index) => [
 
 const ivryCoordinates = branchCoordinates(line7IvryRecords, [230, 268, 300, 322, 330]);
 const villejuifCoordinates = branchCoordinates(line7VillejuifRecords, [140, 108, 82, 66]);
-const mobileBranchRow = (branchIndex) => 44 + (line7CommonRecords.length - 1 + branchIndex + 1) * 68;
+const mobileBranchRow = (startRow, branchIndex) => 44 + (startRow + branchIndex) * 68;
 
 const commonStations = line7CommonRecords.map(([id, name, aliases = [], branch], index) => ({
   id,
@@ -67,7 +67,11 @@ const commonStations = line7CommonRecords.map(([id, name, aliases = [], branch],
   order: index + 1,
   x: commonCoordinates[index][0],
   y: commonCoordinates[index][1],
-  ...(id === "maison-blanche" ? { mobileX: 180 } : {}),
+  mobileX: 70,
+  mobileHitX: 20,
+  mobileHitWidth: 320,
+  mobileLabelMaxLength: 24,
+  ...(id === "maison-blanche" ? { mobileLabelOffsetY: -22, mobileNoLeader: true } : {}),
 }));
 
 const ivryStations = line7IvryRecords.map(([id, name, aliases = [], branch], index) => ({
@@ -79,7 +83,7 @@ const ivryStations = line7IvryRecords.map(([id, name, aliases = [], branch], ind
   x: ivryCoordinates[index][0],
   y: ivryCoordinates[index][1],
   mobileX: 42,
-  mobileY: mobileBranchRow(index),
+  mobileY: mobileBranchRow(line7CommonRecords.length + 1, index),
   mobileHitX: 10,
   mobileHitWidth: 160,
   mobileLabelMaxLength: 23,
@@ -94,7 +98,7 @@ const villejuifStations = line7VillejuifRecords.map(([id, name, aliases = [], br
   x: villejuifCoordinates[index][0],
   y: villejuifCoordinates[index][1],
   mobileX: 318,
-  mobileY: mobileBranchRow(index),
+  mobileY: mobileBranchRow(line7CommonRecords.length + 1 + line7IvryRecords.length + 1, index),
   mobileHitX: 190,
   mobileHitWidth: 160,
   mobileLabelSide: "left",
@@ -105,6 +109,19 @@ export const line7Stations = [...commonStations, ...ivryStations, ...villejuifSt
 export const line7RouteSegments = [
   [...commonStations, ...ivryStations].map((station) => station.id),
   [...commonStations, ...villejuifStations].map((station) => station.id),
+];
+
+const junctionY = 44 + (line7CommonRecords.length - 1) * 68;
+const ivryStartY = 44 + (line7CommonRecords.length + 1) * 68;
+const villejuifStartY = 44 + (line7CommonRecords.length + 1 + line7IvryRecords.length + 1) * 68;
+export const line7MobileRoutePaths = [
+  `M 70 44 L 70 ${junctionY}`,
+  `M 70 ${junctionY} L 16 ${junctionY} L 16 ${ivryStartY} L 42 ${ivryStartY} L 42 ${mobileBranchRow(line7CommonRecords.length + 1, line7IvryRecords.length - 1)}`,
+  `M 70 ${junctionY} L 344 ${junctionY} L 344 ${villejuifStartY} L 318 ${villejuifStartY} L 318 ${mobileBranchRow(line7CommonRecords.length + 1 + line7IvryRecords.length + 1, line7VillejuifRecords.length - 1)}`,
+];
+export const line7MobileRouteLabels = [
+  { text: "BRANCHE IVRY", x: 350, y: 44 + (line7CommonRecords.length) * 68, anchor: "end" },
+  { text: "BRANCHE VILLEJUIF", x: 350, y: 44 + (line7CommonRecords.length + line7IvryRecords.length + 1) * 68, anchor: "end" },
 ];
 
 export default line7Stations;

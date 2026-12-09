@@ -5,9 +5,18 @@ import "./NetworkMap.css";
 const DESKTOP_WIDTH = 1280;
 const DESKTOP_HEIGHT = 370;
 const MOBILE_WIDTH = 360;
-const MOBILE_ROW_HEIGHT = 68;
-const MOBILE_TOP = 44;
+const MOBILE_ROW_HEIGHT = 64;
+const MOBILE_TOP = 40;
+const MOBILE_HIT_HEIGHT = 60;
 const MOBILE_AXIS_X = 48;
+
+function scaleMobileY(value) {
+  return MOBILE_TOP + ((value - 44) / 68) * MOBILE_ROW_HEIGHT;
+}
+
+function scaleMobileRoutePath(path) {
+  return path.replace(/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g, (_match, x, y) => `${x} ${scaleMobileY(Number(y))}`);
+}
 
 function wrapStationName(name, maxLength) {
   const words = name.split(/(?<=[–-])|\s+/).filter(Boolean);
@@ -73,12 +82,12 @@ export default function NetworkMap({
   const stations = useMemo(() => stationRecords.map((station, index) => ({
     ...station,
     x: isMobileLayout ? (station.mobileX ?? MOBILE_AXIS_X) : station.x,
-    y: isMobileLayout ? (station.mobileY ?? MOBILE_TOP + index * MOBILE_ROW_HEIGHT) : station.y,
+    y: isMobileLayout ? (station.mobileY != null ? scaleMobileY(station.mobileY) : MOBILE_TOP + index * MOBILE_ROW_HEIGHT) : station.y,
   })), [isMobileLayout, stationRecords]);
   const routeStationById = useMemo(() => new Map(stations.map((station) => [station.id, station])), [stations]);
   const renderedRouteSegments = useMemo(() => routeSegments?.length ? routeSegments : [stationRecords.map((station) => station.id)], [routeSegments, stationRecords]);
   const routePaths = useMemo(() => {
-    if (isMobileLayout && mobileRoutePaths?.length) return mobileRoutePaths;
+    if (isMobileLayout && mobileRoutePaths?.length) return mobileRoutePaths.map(scaleMobileRoutePath);
     return renderedRouteSegments.map((segment) => (
       segment.map((stationId, index) => {
         const station = routeStationById.get(stationId);
@@ -126,7 +135,7 @@ export default function NetworkMap({
       <div
         className="network-map-scroll"
         role="region"
-        aria-label={`Schéma ${isMobileLayout ? "vertical" : "horizontal"} interactif de ${resolvedLineName}; défilement ${isMobileLayout ? "vertical" : "horizontal"} disponible`}
+        aria-label={`Schéma ${isMobileLayout ? "vertical" : "horizontal"} interactif de ${resolvedLineName}; défilement ${isMobileLayout ? "de la page" : "horizontal"} disponible`}
         tabIndex={0}
       >
         <svg
@@ -141,7 +150,7 @@ export default function NetworkMap({
               <text className="network-map-endpoint" x={mobileAxisX} y="20" textAnchor="middle">{mobileStartLabel || "DÉPART"}</text>
               <text className="network-map-endpoint" x={mobileAxisX} y={mobileHeight - 8} textAnchor="middle">{terminalLabel}</text>
               {mobileRouteLabels.map((label) => (
-                <text key={label.text} className="network-map-endpoint" x={label.x} y={label.y} textAnchor={label.anchor || "start"}>{label.text}</text>
+                <text key={label.text} className="network-map-endpoint" x={label.x} y={scaleMobileY(label.y)} textAnchor={label.anchor || "start"}>{label.text}</text>
               ))}
             </>
           ) : (
@@ -165,7 +174,7 @@ export default function NetworkMap({
             const mobileLabelLeft = station.mobileLabelSide === "left";
             const labelX = isMobileLayout ? station.x + (mobileLabelLeft ? -42 : 42) : station.x;
             const labelY = isMobileLayout
-              ? station.y + 4 - ((labelLines.length - 1) * 6)
+              ? station.y + (station.mobileLabelOffsetY ?? 4) - ((labelLines.length - 1) * 9)
               : labelAbove
                 ? Math.max(48, station.y - 72)
                 : Math.min(desktopHeight - 30 - (labelLines.length - 1) * 13, station.y + 79);
@@ -189,18 +198,18 @@ export default function NetworkMap({
                   <rect
                     className="network-map-stop-row-hit"
                     x={station.mobileHitX ?? 20}
-                    y={station.y - 34}
+                    y={station.y - MOBILE_HIT_HEIGHT / 2}
                     width={station.mobileHitWidth ?? MOBILE_WIDTH - 40}
-                    height="68"
+                    height={MOBILE_HIT_HEIGHT}
                   />
                 )}
-                <line
+                {(!isMobileLayout || !station.mobileNoLeader) && <line
                   className={`network-map-label-leader${isMobileLayout ? " is-horizontal" : ""}`}
                   x1={isMobileLayout ? station.x + (mobileLabelLeft ? -16 : 16) : station.x}
                   y1={isMobileLayout ? station.y : station.y + (labelAbove ? -16 : 16)}
                   x2={connectorEnd.x}
                   y2={connectorEnd.y}
-                />
+                />}
                 <text
                   className="network-map-station-label"
                   x={labelX}
@@ -208,11 +217,11 @@ export default function NetworkMap({
                   textAnchor={isMobileLayout ? (mobileLabelLeft ? "end" : "start") : "middle"}
                 >
                   {labelLines.map((line, lineIndex) => (
-                    <tspan key={`${station.id}-${lineIndex}`} x={labelX} dy={lineIndex === 0 ? 0 : isMobileLayout ? 13 : 13}>{line}</tspan>
+                    <tspan key={`${station.id}-${lineIndex}`} x={labelX} dy={lineIndex === 0 ? 0 : isMobileLayout ? 18 : 13}>{line}</tspan>
                   ))}
                 </text>
-                <circle className="network-map-stop-hit" cx={station.x} cy={station.y} r={isMobileLayout ? 34 : 22} />
-                <circle className="network-map-stop-marker" cx={station.x} cy={station.y} r={isMobileLayout ? 13 : 15} />
+                <circle className="network-map-stop-hit" cx={station.x} cy={station.y} r={isMobileLayout ? 28 : 22} />
+                <circle className="network-map-stop-marker" cx={station.x} cy={station.y} r={isMobileLayout ? 10 : 15} />
                 <text
                   className="network-map-stop-count"
                   x={station.x}

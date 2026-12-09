@@ -11,7 +11,7 @@ import line3Stations from "./data/line3Stations";
 import line4Stations from "./data/line4Stations";
 import line5Stations from "./data/line5Stations";
 import line6Stations from "./data/line6Stations";
-import line7Stations, { line7RouteSegments } from "./data/line7Stations";
+import line7Stations, { line7MobileRouteLabels, line7MobileRoutePaths, line7RouteSegments } from "./data/line7Stations";
 import line8Stations from "./data/line8Stations";
 import line9Stations from "./data/line9Stations";
 import line10Stations, { line10MobileRouteLabels, line10MobileRoutePaths, line10RouteSegments } from "./data/line10Stations";
@@ -19,7 +19,7 @@ import line11Stations from "./data/line11Stations";
 import line12Stations from "./data/line12Stations";
 import line13Stations, { line13MobileRouteLabels, line13MobileRoutePaths, line13RouteSegments } from "./data/line13Stations";
 import line14Stations from "./data/line14Stations";
-import rerAStations, { rerAMobileRoutePaths, rerARouteSegments } from "./data/rerAStations";
+import rerAStations, { rerAMobileRouteLabels, rerAMobileRoutePaths, rerARouteSegments } from "./data/rerAStations";
 import { createOfflineQueueDiagnostic, OFFLINE_QUEUE_KEY } from "./offlineQueueDiagnostic";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -35,23 +35,23 @@ const LINES = {
   "4": { name: "Ligne 4", color: "#C04191", dark: false, stations: line4Stations.map((station) => station.name) },
   "5": { name: "Ligne 5", color: "#F28E42", dark: false, stations: line5Stations.map((station) => station.name) },
   "6": { name: "Ligne 6", color: "#83C491", dark: false, stations: line6Stations.map((station) => station.name) },
-  "7": { name: "Ligne 7", color: "#F3A4BA", dark: false, stations: line7Stations.map((station) => station.name), mapWidth: 1740, mapHeight: 420, startLabel: "NORD", endLabel: "SUD · BRANCHES", terminalLabel: "TERMINI", mobileAxisX: 180, mobileStationRowCount: 34 },
+  "7": { name: "Ligne 7", color: "#F3A4BA", dark: false, stations: line7Stations.map((station) => station.name), mapWidth: 1740, mapHeight: 420, startLabel: "NORD", endLabel: "SUD · BRANCHES", terminalLabel: "TERMINI", mobileStartLabel: "LA COURNEUVE", mobileAxisX: 70, mobileStationRowCount: 40 },
   "8": { name: "Ligne 8", color: "#CEADD2", dark: false, stations: line8Stations.map((station) => station.name) },
   "9": { name: "Ligne 9", color: "#D5C900", dark: true, stations: line9Stations.map((station) => station.name) },
   "10": { name: "Ligne 10", color: "#E3B32A", dark: true, stations: line10Stations.map((station) => station.name), mapWidth: 1850, mapHeight: 400, startLabel: "BOULOGNE", endLabel: "AUSTERLITZ", terminalLabel: "BOULOGNE", mobileStartLabel: "AUSTERLITZ", mobileStationRowCount: 23, mapTitle: "Boucle d'Auteuil · 23 stations", mapDescription: "Sens Boulogne → Austerlitz via Michel-Ange–Molitor ; sens Austerlitz → Boulogne via Église d'Auteuil." },
   "11": { name: "Ligne 11", color: "#8D5E2A", dark: false, stations: line11Stations.map((station) => station.name) },
-  "12": { name: "Ligne 12", color: "#00814F", dark: true, stations: line12Stations.map((station) => station.name), mapWidth: 1640, mapHeight: 420, startLabel: "MAIRIE D'ISSY", endLabel: "MAIRIE D'AUBERVILLIERS", mobileStartLabel: "MAIRIE D'ISSY", mobileAxisX: 180, mobileStationRowCount: 31, mapTitle: "31 stations · sans branche", mapDescription: "De Mairie d'Issy à Mairie d'Aubervilliers." },
-  "13": { name: "Ligne 13", color: "#98D4E2", dark: false, stations: line13Stations.map((station) => station.name), mapWidth: 1900, mapHeight: 500, startLabel: "2 BRANCHES NORD", endLabel: "CHÂTILLON", terminalLabel: "TERMINI", mobileStartLabel: "TRONC · LA FOURCHE", mobileAxisX: 180, mobileStationRowCount: 32, mapTitle: "32 stations · 2 branches nord", mapDescription: "Branches de Saint-Denis Université et Les Courtilles réunies à La Fourche, puis tronc commun jusqu'à Châtillon–Montrouge." },
-  "14": { name: "Ligne 14", color: "#662483", dark: true, stations: line14Stations.map((station) => station.name), mapWidth: 1640, mapHeight: 420, startLabel: "SAINT-DENIS–PLEYEL", endLabel: "AÉROPORT D'ORLY", mobileStartLabel: "SAINT-DENIS–PLEYEL", mobileAxisX: 180, mobileStationRowCount: 21, mapTitle: "21 stations · sans branche", mapDescription: "De Saint-Denis–Pleyel à Aéroport d'Orly." },
-  "A": { name: "RER A", color: "#E3051C", dark: true, stations: rerAStations.map((station) => station.name), mapWidth: 1980, mapHeight: 420, startLabel: "LA DÉFENSE", endLabel: "2 BRANCHES EST", terminalLabel: "2 TERMINI", mobileStartLabel: "LA DÉFENSE", mobileAxisX: 180, mobileStationRowCount: 27, mapTitle: "27 gares · 2 branches", mapDescription: "Depuis La Défense, tronc commun jusqu'à Vincennes puis branches vers Boissy-Saint-Léger et Marne-la-Vallée–Chessy." },
+  "12": { name: "Ligne 12", color: "#00814F", dark: true, stations: line12Stations.map((station) => station.name), mapWidth: 1640, mapHeight: 420, startLabel: "MAIRIE D'ISSY", endLabel: "MAIRIE D'AUBERVILLIERS", mobileStartLabel: "MAIRIE D'ISSY", mobileAxisX: 70, mobileStationRowCount: 31, mapTitle: "31 stations · sans branche", mapDescription: "De Mairie d'Issy à Mairie d'Aubervilliers." },
+  "13": { name: "Ligne 13", color: "#98D4E2", dark: false, stations: line13Stations.map((station) => station.name), mapWidth: 1900, mapHeight: 500, startLabel: "2 BRANCHES NORD", endLabel: "CHÂTILLON", terminalLabel: "TERMINI", mobileStartLabel: "LA FOURCHE", mobileAxisX: 70, mobileStationRowCount: 34, mapTitle: "32 stations · 2 branches nord", mapDescription: "Branches de Saint-Denis Université et Les Courtilles réunies à La Fourche, puis tronc commun jusqu'à Châtillon–Montrouge." },
+  "14": { name: "Ligne 14", color: "#662483", dark: true, stations: line14Stations.map((station) => station.name), mapWidth: 1640, mapHeight: 420, startLabel: "SAINT-DENIS–PLEYEL", endLabel: "AÉROPORT D'ORLY", mobileStartLabel: "SAINT-DENIS–PLEYEL", mobileAxisX: 70, mobileStationRowCount: 21, mapTitle: "21 stations · sans branche", mapDescription: "De Saint-Denis–Pleyel à Aéroport d'Orly." },
+  "A": { name: "RER A", color: "#E3051C", dark: true, stations: rerAStations.map((station) => station.name), mapWidth: 1980, mapHeight: 420, startLabel: "LA DÉFENSE", endLabel: "2 BRANCHES EST", terminalLabel: "2 TERMINI", mobileStartLabel: "LA DÉFENSE", mobileAxisX: 70, mobileStationRowCount: 28, mapTitle: "27 gares · 2 branches", mapDescription: "Depuis La Défense, tronc commun jusqu'à Vincennes puis branches vers Boissy-Saint-Léger et Marne-la-Vallée–Chessy." },
   "B": { name: "RER B", color: "#5291CE", dark: true, stations: ["Aéroport Charles de Gaulle 2", "Aéroport Charles de Gaulle 1", "Parc des Expositions", "Villepinte", "Sevran–Beaudottes", "Aulnay-sous-Bois", "Le Blanc-Mesnil", "Drancy", "Le Bourget", "La Courneuve–Aubervilliers", "La Plaine–Stade de France", "Gare du Nord", "Châtelet–Les Halles", "Saint-Michel–Notre-Dame", "Luxembourg", "Port-Royal", "Denfert-Rochereau", "Cité Universitaire", "Gentilly", "Laplace", "Bourg-la-Reine", "Massy–Palaiseau", "Saint-Rémy-lès-Chevreuse"] },
 };
 
 const NETWORK_MAP_LINE_IDS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "A"];
 const NETWORK_MAP_STATIONS = { "1": line1Stations, "2": line2Stations, "3": line3Stations, "4": line4Stations, "5": line5Stations, "6": line6Stations, "7": line7Stations, "8": line8Stations, "9": line9Stations, "10": line10Stations, "11": line11Stations, "12": line12Stations, "13": line13Stations, "14": line14Stations, "A": rerAStations };
 const NETWORK_MAP_ROUTE_SEGMENTS = { "7": line7RouteSegments, "10": line10RouteSegments, "13": line13RouteSegments, "A": rerARouteSegments };
-const NETWORK_MAP_MOBILE_ROUTE_PATHS = { "10": line10MobileRoutePaths, "13": line13MobileRoutePaths, "A": rerAMobileRoutePaths };
-const NETWORK_MAP_MOBILE_ROUTE_LABELS = { "10": line10MobileRouteLabels, "13": line13MobileRouteLabels };
+const NETWORK_MAP_MOBILE_ROUTE_PATHS = { "7": line7MobileRoutePaths, "10": line10MobileRoutePaths, "13": line13MobileRoutePaths, "A": rerAMobileRoutePaths };
+const NETWORK_MAP_MOBILE_ROUTE_LABELS = { "7": line7MobileRouteLabels, "10": line10MobileRouteLabels, "13": line13MobileRouteLabels, "A": rerAMobileRouteLabels };
 
 function stationMatchesReport(station, reportStationName) {
   return station.name === reportStationName || station.aliases?.includes(reportStationName);

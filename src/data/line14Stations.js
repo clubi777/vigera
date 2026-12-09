@@ -16,7 +16,7 @@ const records = [
 
 const line14Stations = records.map(([id, name, aliases = []], index) => {
   const progress = index / (records.length - 1);
-  return { id, name, aliases, order: index + 1, x: Math.round(50 + progress * 1550), y: Math.round(205 + Math.sin(progress * Math.PI * 3) * 62), mobileX: 180, mobileY: 44 + index * 68 };
+  return { id, name, aliases, order: index + 1, x: Math.round(50 + progress * 1550), y: Math.round(205 + Math.sin(progress * Math.PI * 3) * 62), mobileX: 70, mobileY: 44 + index * 68, mobileHitX: 20, mobileHitWidth: 320, mobileLabelMaxLength: 28 };
 });
 
 export default line14Stations;

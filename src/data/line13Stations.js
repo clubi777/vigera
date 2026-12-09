@@ -24,21 +24,26 @@ const saintDenis = [
 const records = [...common, ...asnieres, ...saintDenis];
 const mobileY = new Map();
 common.forEach((record, index) => mobileY.set(record[0], 44 + index * 68));
-asnieres.forEach(([id], index) => mobileY.set(id, 44 + (common.length + index) * 68));
-saintDenis.forEach(([id], index) => mobileY.set(id, 44 + (common.length + asnieres.length + index) * 68));
+asnieres.forEach(([id], index) => mobileY.set(id, 44 + (common.length + 1 + index) * 68));
+saintDenis.forEach(([id], index) => mobileY.set(id, 44 + (common.length + 1 + asnieres.length + 1 + index) * 68));
+
+const branchAStartY = 44 + (common.length + 1) * 68;
+const branchAEndY = 44 + (common.length + asnieres.length) * 68;
+const branchBStartY = 44 + (common.length + asnieres.length + 2) * 68;
+const branchBEndY = 44 + (records.length + 1) * 68;
 
 export const line13RouteSegments = [
   [...asnieres.map(([id]) => id).reverse(), ...common.map(([id]) => id)],
   [...saintDenis.map(([id]) => id).reverse(), ...common.map(([id]) => id)],
 ];
 export const line13MobileRoutePaths = [
-  `M 180 ${44} L 180 ${44 + (common.length - 1) * 68}`,
-  `M 180 44 L 18 44 L 18 ${44 + common.length * 68} L 70 ${44 + common.length * 68} L 70 ${44 + (common.length + asnieres.length - 1) * 68}`,
-  `M 180 44 L 342 44 L 342 ${44 + (common.length + asnieres.length) * 68} L 290 ${44 + (common.length + asnieres.length) * 68} L 290 ${44 + (records.length - 1) * 68}`,
+  `M 70 44 L 70 ${44 + (common.length - 1) * 68}`,
+  `M 70 44 L 16 44 L 16 ${branchAStartY} L 70 ${branchAStartY} L 70 ${branchAEndY}`,
+  `M 70 44 L 344 44 L 344 ${branchBStartY} L 290 ${branchBStartY} L 290 ${branchBEndY}`,
 ];
 export const line13MobileRouteLabels = [
-  { text: "BRANCHE ASNIÈRES", x: 8, y: 44 + common.length * 68 - 16, anchor: "start" },
-  { text: "BRANCHE SAINT-DENIS", x: 352, y: 44 + (common.length + asnieres.length) * 68 - 16, anchor: "end" },
+  { text: "BRANCHE LES COURTILLES", x: 350, y: 44 + common.length * 68, anchor: "end" },
+  { text: "BRANCHE SAINT-DENIS", x: 350, y: 44 + (common.length + asnieres.length + 1) * 68, anchor: "end" },
 ];
 
 const line13Stations = records.map(([id, name, aliases = []], index) => {
@@ -49,12 +54,14 @@ const line13Stations = records.map(([id, name, aliases = []], index) => {
     ? Math.round(390 + index / (common.length - 1) * 1280)
     : Math.round(390 - (branchIndex + 1) / branchCount * 320);
   const y = stationBranch === "tronc" ? Math.round(220 + Math.sin(index / (common.length - 1) * Math.PI * 2) * 95) : stationBranch === "asnieres" ? 110 : 350;
-  const mobileX = stationBranch === "tronc" ? 180 : stationBranch === "asnieres" ? 70 : 290;
+  const mobileX = stationBranch === "saint-denis" ? 290 : 70;
   return {
     id, name, aliases, branch: stationBranch, order: index + 1, x, y,
     mobileX, mobileY: mobileY.get(id),
-    ...(stationBranch === "asnieres" ? { mobileHitX: 8, mobileHitWidth: 160, mobileLabelMaxLength: 22 } : {}),
-    ...(stationBranch === "saint-denis" ? { mobileHitX: 192, mobileHitWidth: 160, mobileLabelSide: "left", mobileLabelMaxLength: 22 } : {}),
+    ...(stationBranch === "saint-denis"
+      ? { mobileHitX: 192, mobileHitWidth: 160, mobileLabelSide: "left", mobileLabelMaxLength: 23 }
+      : { mobileHitX: 20, mobileHitWidth: 320, mobileLabelMaxLength: 24 }),
+    ...(id === "la-fourche" ? { mobileLabelOffsetY: -22, mobileNoLeader: true } : {}),
   };
 });
 

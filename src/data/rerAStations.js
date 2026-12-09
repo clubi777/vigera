@@ -38,12 +38,13 @@ export const rerAStations = rerAStationRecords.map(([id, name, aliases, branch, 
   order: index + 1,
   x,
   y,
-  mobileX,
-  mobileY,
-  mobileHitX: mobileX === 70 ? 10 : mobileX === 290 ? 190 : 20,
-  mobileHitWidth: mobileX === 180 ? 320 : 160,
-  ...(mobileX === 290 ? { mobileLabelSide: "left", mobileLabelMaxLength: 23 } : {}),
-  ...(mobileX === 70 ? { mobileLabelMaxLength: 23 } : {}),
+  mobileX: branch === "tronc-commun" ? 70 : mobileX,
+  mobileY: mobileY + (branch.includes("marne-la-vallee") ? 68 : 0),
+  mobileHitX: (branch === "tronc-commun" ? 70 : mobileX) === 70 ? 20 : 190,
+  mobileHitWidth: (branch === "tronc-commun" ? 70 : mobileX) === 70 ? 320 : 160,
+  ...((branch === "tronc-commun" ? 70 : mobileX) === 290 ? { mobileLabelSide: "left", mobileLabelMaxLength: 23 } : {}),
+  ...((branch === "tronc-commun" ? 70 : mobileX) === 70 ? { mobileLabelMaxLength: 24 } : {}),
+  ...(id === "vincennes" ? { mobileLabelOffsetY: -22, mobileNoLeader: true } : {}),
 }));
 
 export const rerARouteSegments = [
@@ -55,9 +56,12 @@ export const rerARouteSegments = [
 // Sur mobile, les branches sont empilées en deux bandes distinctes.
 // Les liaisons contournent les libellés pour éviter tout croisement visuel.
 export const rerAMobileRoutePaths = [
-  "M 180 44 L 180 452",
-  "M 180 452 L 130 486 L 70 486 L 70 1064",
-  "M 180 452 L 230 486 L 350 486 L 350 1098 L 290 1132 L 290 1812",
+  "M 70 44 L 70 1064",
+  "M 70 452 L 344 452 L 344 1200 L 290 1200 L 290 1880",
+];
+
+export const rerAMobileRouteLabels = [
+  { text: "VERS MARNE-LA-VALLÉE", x: 350, y: 1120, anchor: "end" },
 ];
 
 export default rerAStations;
