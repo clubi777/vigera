@@ -1,7 +1,7 @@
 // Référentiel du RER A affiché depuis La Défense vers les deux branches est.
 // Les gares occidentales au-delà de La Défense sont volontairement hors périmètre de cette carte.
 const rerAStationRecords = [
-  ["la-defense", "La Défense", ["La Défense Grande Arche", "La Défense – Grande Arche"], "terminus-la-defense", 90, 190, 180, 44],
+  ["la-defense", "La Défense", ["La Défense Grande Arche", "La Défense – Grande Arche"], "terminus-la-defense", 90, 190, 70, 44],
   ["charles-de-gaulle-etoile", "Charles de Gaulle–Étoile", ["Charles de Gaulle – Étoile", "Charles de Gaulle - Étoile", "Charles de Gaulle Étoile"], "tronc-commun", 200, 160, 180, 112],
   ["auber", "Auber", [], "tronc-commun", 310, 135, 180, 180],
   ["chatelet-les-halles", "Châtelet–Les Halles", ["Châtelet - Les Halles", "Châtelet Les Halles"], "tronc-commun", 420, 125, 180, 248],
