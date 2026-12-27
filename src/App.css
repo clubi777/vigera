@@ -183,87 +183,115 @@
   }
 }
 
-/* Formulaire de signalement structuré — mise en page lisible et responsive. */
+/* Formulaire de signalement structuré — grille stable et lisible. */
 .vigera-description-section {
-  display: block;
+  display: block !important;
+  position: relative;
   box-sizing: border-box;
-  width: 100%;
+  width: 100% !important;
+  min-width: 0;
   margin: 8px 0 16px;
   padding: 16px;
   border: 1px solid var(--border-color);
   border-radius: 10px;
   background: color-mix(in srgb, var(--canvas) 42%, transparent);
+  overflow: hidden;
 }
 .vigera-description-heading {
+  display: block;
   color: var(--text-primary);
   font-size: 16px;
   font-weight: 800;
   margin: 0 0 7px;
 }
 .vigera-description-help {
+  display: block;
   margin: 0 0 15px;
   color: var(--text-muted);
   font-size: 12px;
   line-height: 1.5;
 }
-.vigera-field-label,
-.vigera-description-section > label.vigera-field-label {
+.vigera-description-section .vigera-field-label {
   display: block !important;
-  width: 100%;
+  float: none !important;
+  position: static !important;
+  width: 100% !important;
   box-sizing: border-box;
+  margin: 13px 0 6px !important;
   color: var(--text-primary);
   font-size: 13px;
   font-weight: 700;
-  margin: 13px 0 6px;
+  line-height: 1.4;
 }
-.vigera-field-label > span { color: var(--danger); }
 .vigera-field-label small { color: var(--text-muted); font-weight: 400; }
-.vigera-form-select,
-.vigera-form-comment {
-  display: block;
-  box-sizing: border-box;
+.vigera-field-pair {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
   width: 100% !important;
-  max-width: 100%;
   min-width: 0;
-  min-height: 44px;
+}
+.vigera-description-section .vigera-form-select,
+.vigera-description-section .vigera-form-comment {
+  display: block !important;
+  float: none !important;
+  position: static !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  min-height: 46px;
+  margin: 0;
+  padding: 11px 12px;
   color: var(--text-primary);
   background: var(--canvas);
   border: 1px solid var(--border-color);
   border-radius: 7px;
-  padding: 11px 12px;
   font: inherit;
   font-size: 14px;
   color-scheme: dark;
 }
-.vigera-form-select:focus,
-.vigera-form-comment:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.vigera-clothing-row { display: block; margin-top: 12px; }
-.vigera-field-pair {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(125px, 0.8fr);
-  gap: 10px;
-  width: 100%;
+.vigera-description-section .vigera-form-select:focus,
+.vigera-description-section .vigera-form-comment:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
-.vigera-accessories-block { margin: 16px 0 8px; }
+.vigera-clothing-row {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0;
+  margin: 12px 0 0;
+}
+.vigera-accessories-block {
+  display: block !important;
+  width: 100% !important;
+  margin: 17px 0 10px;
+}
 .vigera-accessories-grid {
-  display: grid;
+  display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  width: 100%;
+  width: 100% !important;
+  min-width: 0;
 }
 .vigera-accessory-option {
-  display: flex;
+  display: flex !important;
+  float: none !important;
+  position: static !important;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 42px;
+  gap: 9px;
   box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
   padding: 9px 10px;
   border: 1px solid var(--border-color);
   border-radius: 7px;
   color: var(--text-secondary);
   font-size: 13px;
-  line-height: 1.3;
+  line-height: 1.35;
   cursor: pointer;
 }
 .vigera-accessory-option.is-selected {
@@ -271,21 +299,41 @@
   color: var(--text-primary);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
-.vigera-accessory-option input { flex: 0 0 auto; width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
-.vigera-accessory-option span { overflow-wrap: anywhere; }
+.vigera-accessory-option input {
+  flex: 0 0 17px;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.vigera-accessory-option span { min-width: 0; overflow-wrap: anywhere; }
+.vigera-description-section > label.vigera-field-label[for="report-comment"] {
+  clear: both;
+  margin-top: 17px !important;
+}
 .vigera-description-section > textarea.vigera-form-comment {
+  clear: both !important;
   display: block !important;
+  float: none !important;
+  position: static !important;
   width: 100% !important;
-  min-height: 104px;
-  margin: 6px 0 0;
+  min-height: 112px;
+  margin: 6px 0 0 !important;
   resize: vertical;
   line-height: 1.5;
 }
-.vigera-comment-count { text-align: right; color: var(--text-muted); font-size: 11px; margin-top: 5px; }
+.vigera-comment-count {
+  display: block;
+  width: 100%;
+  text-align: right;
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-top: 5px;
+}
 .vigera-accessory-option:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 520px) {
+@media (max-width: 600px) {
   .vigera-description-section { padding: 12px; }
-  .vigera-field-pair { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .vigera-field-pair { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .vigera-accessories-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 380px) {
