@@ -80,6 +80,65 @@ const STATUTS = {
   faux_positif: { label: "Faux positif", color: "#849B9D", icon: X, action: "Classé faux positif par" },
 };
 
+
+const BEHAVIOR_OPTIONS = [
+  "Repérage / surveillance",
+  "Observation insistante des voyageurs",
+  "Abordage / sollicitation des voyageurs",
+  "Démarchage / vente à la sauvette",
+  "Tentative de vol / pickpocket",
+  "Vol constaté",
+  "Propos ou gestes agressifs",
+  "Menaces / intimidation",
+  "Altercation / violence",
+  "Comportement à caractère sexuel",
+  "Dégradation / vandalisme",
+  "Autre comportement",
+];
+const CLOTHING_OPTIONS = {
+  haut: ["T-shirt", "Polo", "Chemise", "Pull", "Sweat", "Veste", "Manteau", "Doudoune", "Blouson", "Débardeur", "Autre"],
+  bas: ["Jean", "Pantalon", "Jogging", "Short", "Bermuda", "Jupe", "Robe", "Legging", "Autre"],
+  chaussures: ["Baskets", "Chaussures de ville", "Bottes", "Sandales", "Tongs", "Autre"],
+};
+const COLOR_OPTIONS = ["Noir", "Blanc", "Gris", "Bleu", "Bleu marine", "Rouge", "Vert", "Jaune", "Orange", "Marron", "Beige", "Violet", "Rose", "Multicolore", "Non précisée"];
+const ACCESSORY_OPTIONS = ["Casquette", "Bonnet", "Chapeau", "Capuche", "Lunettes", "Sac à dos", "Sac en bandoulière", "Sac à main", "Écharpe", "Masque", "Autre"];
+const EMPTY_DESCRIPTION_FIELDS = { behavior: "", topType: "", topColor: "", bottomType: "", bottomColor: "", shoesType: "", shoesColor: "", accessories: [], comment: "" };
+
+function formatStructuredDescription(fields) {
+  const lines = [];
+  if (fields.behavior) lines.push(`Comportement observé : ${fields.behavior}`);
+  const outfit = [
+    ["Vêtement du haut", fields.topType, fields.topColor],
+    ["Vêtement du bas", fields.bottomType, fields.bottomColor],
+    ["Chaussures", fields.shoesType, fields.shoesColor],
+  ];
+  outfit.forEach(([label, type, color]) => { if (type || color) lines.push(`${label} : ${[type, color].filter(Boolean).join(" · ")}`); });
+  if (fields.accessories?.length) lines.push(`Accessoires / couvre-chef : ${fields.accessories.join(", ")}`);
+  if (fields.comment?.trim()) lines.push(`Commentaire : ${fields.comment.trim()}`);
+  return lines.join("\n");
+}
+
+function parseStructuredDescription(description = "") {
+  const result = { ...EMPTY_DESCRIPTION_FIELDS, accessories: [] };
+  const text = String(description || "");
+  if (!/^(Comportement observé|Vêtement du haut|Vêtement du bas|Chaussures|Accessoires \/ couvre-chef|Commentaire) :/m.test(text)) {
+    result.comment = text; // Les anciens signalements restent modifiables sans perte de leur texte.
+    return result;
+  }
+  text.split("\n").forEach((line) => {
+    const split = line.indexOf(" : ");
+    if (split < 0) return;
+    const label = line.slice(0, split); const value = line.slice(split + 3);
+    if (label === "Comportement observé") result.behavior = value;
+    else if (label === "Vêtement du haut") { const [type, color] = value.split(" · "); result.topType = type || ""; result.topColor = color || ""; }
+    else if (label === "Vêtement du bas") { const [type, color] = value.split(" · "); result.bottomType = type || ""; result.bottomColor = color || ""; }
+    else if (label === "Chaussures") { const [type, color] = value.split(" · "); result.shoesType = type || ""; result.shoesColor = color || ""; }
+    else if (label === "Accessoires / couvre-chef") result.accessories = value.split(", ").filter(Boolean);
+    else if (label === "Commentaire") result.comment = value;
+  });
+  return result;
+}
+
 // Niveau de gravité, configurable indépendamment du type — sert à faire
 // remonter les urgences en tête du fil. "rank" plus élevé = plus prioritaire.
 const PRIORITES = {
@@ -334,21 +393,21 @@ export default function Vigera() {
     }
   }
   const [selectedPin, setSelectedPin] = useState(null);
-  const [form, setForm] = useState({ line: "1", station: LINES["1"].stations[7], type: "pickpocket", priorite: "normale", nb: 1, desc: "" });
+  const [form, setForm] = useState({ line: "1", station: LINES["1"].stations[7], type: "pickpocket", priorite: "normale", nb: 1, ...EMPTY_DESCRIPTION_FIELDS });
   const [formError, setFormError] = useState("");
   const [pdfBusy, setPdfBusy] = useState(false);
 
   function duplicateSignalement(s) {
     setActiveLine(s.ligne);
     setEditingId(null);
-    setForm({ line: s.ligne, station: s.station, type: TYPES[s.type] ? s.type : "", priorite: s.priorite || "normale", nb: s.nb_personnes, desc: s.description });
+    setForm({ line: s.ligne, station: s.station, type: TYPES[s.type] ? s.type : "", priorite: s.priorite || "normale", nb: s.nb_personnes, ...parseStructuredDescription(s.description) });
     setShowForm(true);
   }
 
   function editSignalement(s) {
     setActiveLine(s.ligne);
     setEditingId(s.id);
-    setForm({ line: s.ligne, station: s.station, type: s.type, priorite: s.priorite || "normale", nb: s.nb_personnes, desc: s.description });
+    setForm({ line: s.ligne, station: s.station, type: s.type, priorite: s.priorite || "normale", nb: s.nb_personnes, ...parseStructuredDescription(s.description) });
     setShowForm(true);
   }
 
@@ -657,10 +716,6 @@ export default function Vigera() {
       setFormError("Merci de choisir une catégorie parmi les catégories disponibles.");
       return;
     }
-    if (!form.desc.trim()) {
-      setFormError("Merci de renseigner une description.");
-      return;
-    }
     setFormError("");
     const payload = {
       ligne: form.line,
@@ -668,7 +723,7 @@ export default function Vigera() {
       type: form.type,
       priorite: form.priorite || "normale",
       nb_personnes: Number(form.nb) || 1,
-      description: form.desc.trim(),
+      description: formatStructuredDescription(form),
     };
 
     if (editingId) {
@@ -678,7 +733,7 @@ export default function Vigera() {
         return;
       }
       setEditingId(null);
-      setForm({ ...form, desc: "", nb: 1 });
+      setForm({ ...form, ...EMPTY_DESCRIPTION_FIELDS, nb: 1 });
       setShowForm(false);
       setActiveLine(form.line);
       setTab("carte");
@@ -690,7 +745,7 @@ export default function Vigera() {
 
     if (!navigator.onLine) {
       queueOffline(payload);
-      setForm({ ...form, desc: "", nb: 1 });
+      setForm({ ...form, ...EMPTY_DESCRIPTION_FIELDS, nb: 1 });
       setShowForm(false);
       setActiveLine(form.line);
       setTab("carte");
@@ -703,7 +758,7 @@ export default function Vigera() {
       // on met en attente plutôt que de faire perdre la saisie à l'agent.
       if (error.message?.includes("Failed to fetch") || error.message?.includes("NetworkError") || error.message?.includes("fetch")) {
         queueOffline(payload);
-        setForm({ ...form, desc: "", nb: 1 });
+        setForm({ ...form, ...EMPTY_DESCRIPTION_FIELDS, nb: 1 });
         setShowForm(false);
         setActiveLine(form.line);
         setTab("carte");
@@ -712,7 +767,7 @@ export default function Vigera() {
       setFormError("Erreur à l'envoi : " + error.message);
       return;
     }
-    setForm({ ...form, desc: "", nb: 1 });
+    setForm({ ...form, ...EMPTY_DESCRIPTION_FIELDS, nb: 1 });
     setShowForm(false);
     setActiveLine(form.line);
     setTab("carte");
@@ -1121,7 +1176,7 @@ export default function Vigera() {
             )
           )}
           <button onClick={signOut} style={{ background: "none", border: "1px solid var(--border-color)", color: "var(--text-muted)", borderRadius: 6, padding: "6px 10px", fontSize: 12, cursor: "pointer" }}>Fin de service</button>
-          <button className="btn-primary" onClick={() => { setEditingId(null); setForm({ line: activeLine, station: LINES[activeLine].stations[0], type: "pickpocket", priorite: "normale", nb: 1, desc: "" }); setShowForm(true); }} style={{ background: "var(--accent)", color: "var(--canvas)", border: "none", borderRadius: 6, padding: "9px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
+          <button className="btn-primary" onClick={() => { setEditingId(null); setForm({ line: activeLine, station: LINES[activeLine].stations[0], type: "pickpocket", priorite: "normale", nb: 1, ...EMPTY_DESCRIPTION_FIELDS }); setShowForm(true); }} style={{ background: "var(--accent)", color: "var(--canvas)", border: "none", borderRadius: 6, padding: "9px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
             <AlertTriangle size={16} /> Signaler
           </button>
         </div>
@@ -1596,7 +1651,7 @@ export default function Vigera() {
       {/* Modal signalement */}
       {showForm && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 30, padding: 16 }}>
-          <div style={{ background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, padding: 24, width: 420, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto" }}>
+          <div style={{ background: "var(--surface-card)", border: "1px solid var(--border-color)", borderRadius: 10, padding: 24, width: 620, maxWidth: "100%", maxHeight: "90vh", overflowY: "auto" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
               <span className="disp" style={{ fontSize: 20, fontWeight: 800, textTransform: "uppercase" }}>{editingId ? "Modifier le signalement" : "Nouveau signalement"}</span>
               <X size={18} style={{ cursor: "pointer", color: "var(--text-muted)" }} onClick={() => { setShowForm(false); setEditingId(null); }} />
@@ -1642,8 +1697,48 @@ export default function Vigera() {
             <label style={{ fontSize: 12, color: "var(--text-subtle)" }}>Nombre de personnes</label>
             <input type="number" min={1} value={form.nb} onChange={(e) => setForm({ ...form, nb: e.target.value })} style={{ width: "100%", background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 14 }} />
 
-            <label style={{ fontSize: 12, color: "var(--text-subtle)" }}>Description opérationnelle</label>
-            <textarea value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} placeholder="Vêtements, position précise, comportement observé..." rows={3} style={{ width: "100%", background: "var(--canvas)", color: "var(--text-primary)", border: "1px solid var(--border-color)", borderRadius: 6, padding: 9, marginTop: 4, marginBottom: 6, resize: "vertical" }} />
+            <section className="vigera-description-section">
+              <div className="vigera-description-heading">Description de la personne</div>
+              <p className="vigera-description-help">Tous les éléments ci-dessous sont facultatifs. Renseignez uniquement ce qui a été réellement observé.</p>
+              <label className="vigera-field-label" htmlFor="report-behavior">Comportement observé <small>(facultatif)</small></label>
+              <select id="report-behavior" value={form.behavior} onChange={(e) => setForm({ ...form, behavior: e.target.value })} className="vigera-form-select">
+                <option value="">Sélectionner un comportement</option>
+                {BEHAVIOR_OPTIONS.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+              {[
+                { title: "Vêtement du haut", type: "topType", color: "topColor", options: CLOTHING_OPTIONS.haut, typePlaceholder: "Type (ex. : veste)" },
+                { title: "Vêtement du bas", type: "bottomType", color: "bottomColor", options: CLOTHING_OPTIONS.bas, typePlaceholder: "Type (ex. : jean)" },
+                { title: "Chaussures", type: "shoesType", color: "shoesColor", options: CLOTHING_OPTIONS.chaussures, typePlaceholder: "Type de chaussures" },
+              ].map((item) => (
+                <div className="vigera-clothing-row" key={item.type}>
+                  <label className="vigera-field-label" htmlFor={`report-${item.type}`}>{item.title}</label>
+                  <div className="vigera-field-pair">
+                    <select id={`report-${item.type}`} value={form[item.type]} onChange={(e) => setForm({ ...form, [item.type]: e.target.value })} className="vigera-form-select">
+                      <option value="">{item.typePlaceholder}</option>
+                      {item.options.map((option) => <option key={option} value={option}>{option}</option>)}
+                    </select>
+                    <select aria-label={`Couleur — ${item.title.toLowerCase()}`} value={form[item.color]} onChange={(e) => setForm({ ...form, [item.color]: e.target.value })} className="vigera-form-select">
+                      <option value="">Couleur</option>
+                      {COLOR_OPTIONS.map((color) => <option key={color} value={color}>{color}</option>)}
+                    </select>
+                  </div>
+                </div>
+              ))}
+              <div className="vigera-accessories-block">
+                <div className="vigera-field-label">Accessoires / couvre-chef <small>— sélection multiple</small></div>
+                <div className="vigera-accessories-grid">
+                  {ACCESSORY_OPTIONS.map((item) => (
+                    <label className={`vigera-accessory-option${form.accessories.includes(item) ? " is-selected" : ""}`} key={item}>
+                      <input type="checkbox" checked={form.accessories.includes(item)} onChange={(e) => setForm({ ...form, accessories: e.target.checked ? [...form.accessories, item] : form.accessories.filter((value) => value !== item) })} />
+                      <span>{item}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <label className="vigera-field-label" htmlFor="report-comment">Commentaire complémentaire <small>(facultatif)</small></label>
+              <textarea id="report-comment" value={form.comment} onChange={(e) => setForm({ ...form, comment: e.target.value })} placeholder="Signe particulier, objet, direction de fuite…" rows={3} maxLength={300} className="vigera-form-comment" />
+              <div className="vigera-comment-count">{form.comment.length} / 300</div>
+            </section>
             <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 6 }}>Signalé par {profile ? `${profile.equipe} (${profile.nom})` : "…"}</div>
             {formError && <div style={{ fontSize: 12, color: "var(--danger)", marginBottom: 8 }}>{formError}</div>}
 
