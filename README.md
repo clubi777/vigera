@@ -27,11 +27,12 @@ const LINES = {
 };
 
 const TYPES = {
-pickpocket: { label: "Vol à la tire", short: "VOL", icon: AlertTriangle, color: "#FF5A2E" },
-vente: { label: "Vente illégale de titres", short: "VTT", icon: Ticket, color: "#FFC145" },
-attouchement: { label: "Attouchement", short: "ATT", icon: Hand, color: "#E1306C" },
-agression: { label: "Agression", short: "AGR", icon: Swords, color: "#DC2626" },
-autre: { label: "Autre", short: "AUTRE", icon: MoreHorizontal, color: "#8AA0B4" },
+vss: { label: "Violences sexistes et sexuelles", short: "VSS", icon: ShieldAlert },
+agression_physique: { label: "Agression physique", short: "AGP", icon: Swords },
+pickpocket: { label: "Vol à la tire", short: "VOL", icon: AlertTriangle },
+vente: { label: "Vente illégale de titres", short: "VTT", icon: Ticket },
+camera_obstruee: { label: "Caméra obstruée", short: "CAM", icon: CameraOff },
+autre: { label: "Autre", short: "AUTRE", icon: MoreHorizontal },
 };
 
 // Pictogramme distinct par statut (forme + couleur), en plus du texte —
@@ -320,7 +321,7 @@ return true;
 }, [signalements, searchStart, searchEnd, searchType, searchLine]);
 
 const searchBreakdown = useMemo(() => {
-const counts = { pickpocket: 0, vente: 0, attouchement: 0, agression: 0, autre: 0 };
+const counts = { vss: 0, agression_physique: 0, pickpocket: 0, vente: 0, camera_obstruee: 0, autre: 0 };
 searchResults.forEach((s) => { counts[s.type] = (counts[s.type] || 0) + 1; });
 return counts;
 }, [searchResults]);
